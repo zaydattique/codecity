@@ -1,0 +1,5 @@
+[
+  {"id":"raat","name":"Raat 86","class":"Street coupe","body":0,"acceleration":245,"top_speed":460,"handling":1.35,"braking":360,"grip":8.5,"cost":0,"finishes":0},
+  {"id":"badal","name":"Badal R","class":"Drift hatch","body":1,"acceleration":265,"top_speed":425,"handling":1.55,"braking":390,"grip":6.8,"cost":350,"finishes":1},
+  {"id":"safar","name":"Safar GT","class":"Grand tourer","body":2,"acceleration":230,"top_speed":500,"handling":1.22,"braking":340,"grip":9.4,"cost":800,"finishes":3}
+]

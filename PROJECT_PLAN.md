@@ -14,7 +14,7 @@ Acceptance requires valid lap order, restart and finish flows, deterministic phy
 
 ## Phase 2: Garage
 
-Add fictional cars with distinct handling, paint, wheels, decals and upgrades. Persist unlocks and choices through validated local saves.
+Add fictional cars with distinct handling, paint, wheels, decals and upgrades. Persist unlocks and choices through validated local saves. Award credits for circuit finishes and drift scores.
 
 Acceptance requires changes to affect driving and survive restart. Each menu action must lead to a working screen.
 
