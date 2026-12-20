@@ -4,7 +4,19 @@ An offline urban arcade racer set on fictional streets inspired by Lahore. The g
 
 ## Current build
 
-Phase 5 adds local split-screen racing, independent controls, day and night lighting, rain and updated sound. Phase 4 adds Track Studio for creating, testing and sharing local circuits. Phase 3 includes three tracks and three playable modes. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
+Phase 6 adds a standalone release builder, an offline release check and a repeatable driving demo. Local split-screen racing supports independent controls, day and night lighting, rain and sound. Track Studio creates, tests and shares local circuits. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
+
+## Screenshots
+
+These captures come from the running game using the release check.
+
+![Main menu](docs/screenshots/menu.png)
+
+![Chase camera](docs/screenshots/chase.png)
+
+![Garage](docs/screenshots/garage.png)
+
+![Local Race](docs/screenshots/local-race.png)
 
 The garage includes three fictional cars, paint, wheels, decals and persistent performance upgrades. Circuit finishes earn credits. The driving system includes reverse, nitro, checkpoints, drift combos, countdown, pause, restart and three camera views. Local Race supports two players on one keyboard.
 
@@ -110,7 +122,31 @@ On Windows run
 .\dist\GullyShift.exe
 ```
 
-The build script uses PyInstaller and bundles the game resources. Native Windows packaging and laptop performance still require verification.
+The script builds a one-file Windows executable, runs an isolated release check, and writes a ZIP and SHA256 checksum to `dist`. Extract the ZIP and run `GullyShift.exe` on a Windows machine without Python or internet. Build on Windows with 64-bit Python 3.12. The Windows release verification workflow also builds and checks the package on a Windows runner. Its artifact is available from the workflow run when it succeeds.
+
+## Demo and release checks
+
+Run the repeatable classroom demo with
+
+```powershell
+.\.venv\Scripts\python.exe -m gullyshift --demo
+# Or run the extracted executable
+.\GullyShift.exe --demo
+```
+
+The demo opens the menu, garage and Play screen, then drives a real Time Trial with a route-following controller, cycles cameras and shows results. Esc exits the demo. Its saves are isolated from player progress. Allow about 45 seconds for the sequence.
+
+The release check exercises navigation, settings persistence, a real lap, local racing and pause. It writes a JSON report and exits with code 0 on success. Screenshots are optional. Use a writable directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m gullyshift --release-check release-check.json --capture-dir captures
+Start-Process .\dist\GullyShift.exe -ArgumentList "--release-check `"$PWD\release-check.json`"" -Wait
+Get-Content .\release-check.json
+```
+
+For a headless check, set `SDL_VIDEODRIVER` and `SDL_AUDIODRIVER` to `dummy` before running. Clear those variables before normal play. The check uses simulated time, so its duration is shorter than the live demo.
+
+Linux can verify its own native build with `python scripts/freeze.py --verify`. It cannot produce a Windows executable. Run the benchmark on the actual laptop to check its performance. Recorded results and limitations are in PROJECT_HISTORY.md.
 
 ## Project documents
 

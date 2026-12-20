@@ -1,0 +1,15 @@
+GULLYSHIFT: Drift League
+
+Extract the entire archive to a writable folder. Run GullyShift.exe on Windows.
+The game runs offline and does not require Python. Settings and progress are
+stored in the current user's local application data directory.
+
+Use Play to choose a race. W / S accelerate and brake, A / D steer,
+Space drifts, Left Shift activates nitro, C changes camera and V shows
+the rear view. Esc pauses. Settings lets you remap controls.
+
+Run GullyShift.exe --demo for a repeatable driving demonstration.
+Press Esc to exit the demonstration. Demo progress is temporary.
+
+Check SHA256SUMS.txt against the executable before running it.
+The bundled Barlow Condensed font is licensed under OFL.txt.

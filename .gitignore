@@ -9,7 +9,7 @@ dist/
 *.spec
 settings.json
 benchmark.json
-screenshots/
+/screenshots/
 
 wheelhouse/
 
@@ -20,3 +20,8 @@ garage.invalid-*.json
 events.json
 
 /tracks/
+
+.release-venv/
+release-install-check.json
+
+/captures/

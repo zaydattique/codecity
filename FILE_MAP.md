@@ -11,6 +11,8 @@
 - requirements-dev.txt pins test and lint tools.
 - requirements-build.txt adds the Windows packaging tool.
 - .gitignore excludes local settings, caches and build outputs.
+- .github/workflows/windows-release.yml verifies the Windows wheel and executable and uploads the release ZIP.
+- docs/screenshots/menu.png, garage.png, chase.png and local-race.png are real release-check captures.
 
 ## Resources
 
@@ -30,6 +32,8 @@
 - src/gullyshift/config.py validates and persists settings.
 - src/gullyshift/design.py defines shared colors and display sizes.
 - src/gullyshift/controls.py validates and remaps independent keyboard bindings.
+- src/gullyshift/demo.py runs the isolated, route-following classroom demonstration.
+- src/gullyshift/release_check.py exercises the installed or frozen game and writes a report and optional captures.
 - src/gullyshift/local.py manages two-player race clocks, contacts and results.
 - src/gullyshift/weather.py draws bounded rain and night lighting.
 - src/gullyshift/effects.py manages bounded tyre marks, smoke and impact shake.
@@ -55,6 +59,9 @@
 - scripts/benchmark_local.py measures split-screen performance across weather and quality settings.
 - scripts/benchmark_studio.py measures the editor and custom test-drive rendering.
 - scripts/build_windows.py builds the Windows executable with PyInstaller.
+- scripts/freeze.py builds a native executable, optionally verifies it and creates a checksummed ZIP.
+- scripts/RELEASE.txt supplies instructions bundled with the release ZIP.
+- scripts/THIRD_PARTY.txt lists bundled dependency licenses and source locations.
 - scripts/launch.py is the executable entry point.
 - tests/conftest.py configures SDL dummy devices for tests.
 - tests/test_config.py checks validation and persistence.
@@ -63,5 +70,6 @@
 - tests/test_race.py verifies race progression, reverse, nitro, drift scoring and records.
 - tests/test_garage.py checks purchases, persistence, tuning, recovery and appearance rendering.
 - tests/test_local.py verifies independent races, bindings, weather and pause.
+- tests/test_release.py verifies the real release check, error reporting and demo isolation.
 - tests/test_studio.py verifies editing, validation, persistence, rendering and actual test drives.
 - tests/test_sessions.py checks track geometry, autonomous races, mode rules, records and navigation.

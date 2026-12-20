@@ -191,3 +191,26 @@ Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. 
 The standard circuit benchmark also passed with three rivals and four traffic cars. Its measured throughput ranged from 87.06 to 217.45 FPS across its 12 configurations.
 
 Repeat with `python scripts/benchmark_local.py --headless --frames 300` and `python scripts/benchmark.py --headless --frames 300`.
+
+## 2026-12-21: Phase 6
+
+- Added a native PyInstaller release builder with a checksummed ZIP, dependency notices and an isolated frozen release check.
+- Added a Windows verification workflow for tests, offline wheel installation and executable packaging.
+- Added a repeatable live demo using actual game screens and a route-following driver. Demo saves are temporary.
+- Captured the menu, garage, chase view and local race from the running game at 1280 x 720 and 960 x 540 with SDL dummy video.
+- Passed 75 tests and Ruff lint and formatting on Linux with Python 3.12.16 and Pygame CE 2.5.3.
+- Built a Linux one-file executable and passed its isolated release check. Installed the wheel and dependency into a fresh environment using only local wheels and passed the same check from outside the source directory.
+- The demo completed one real Time Trial lap in 34.083 simulated seconds. The check also verified settings persistence, editor navigation, local race and pause.
+- Native Windows execution, audible output, keyboard rollover and representative laptop performance still require verification. The Windows workflow result must be checked separately.
+
+### Phase 6 performance
+
+Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. SDL dummy video and audio, 60 warmup frames and 300 uncapped update/draw frames per configuration. No vsync. These measurements do not establish laptop performance.
+
+| Scenario | Resolution | Quality | FPS | Median ms | p95 ms |
+| --- | --- | --- | ---: | ---: | ---: |
+| Circuit chase | 1280 x 720 | Low | 133.82 | 7.342 | 8.235 |
+| Local chase, day | 1280 x 720 | Low | 94.97 | 10.383 | 12.466 |
+| Local chase, night rain | 1280 x 720 | Low | 89.11 | 10.864 | 13.043 |
+
+The 12 circuit configurations ranged from 92.53 to 220.02 FPS. The 16 local configurations ranged from 67.01 to 361.17 FPS. Repeat with the benchmark commands above.

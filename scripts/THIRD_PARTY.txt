@@ -1,0 +1,13 @@
+GULLYSHIFT: Drift League
+
+Barlow Condensed is distributed under the SIL Open Font License.
+See OFL.txt.
+
+Pygame CE 2.5.3 is distributed under LGPL-2.1-or-later.
+See Pygame-LGPL.txt and https://github.com/pygame-community/pygame-ce.
+The Python source project can be rebuilt with a compatible modified Pygame
+CE installation. See the repository README for build instructions.
+
+The standalone executable includes Python, SDL and other libraries supplied
+by the Python and Pygame CE distributions. Their source and license information
+is available from https://www.python.org/ and https://www.libsdl.org/.

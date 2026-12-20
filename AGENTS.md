@@ -18,3 +18,4 @@ Build an offline Python arcade racer for Windows. Follow the phase acceptance cr
 - Run `python scripts/benchmark.py --headless --frames 300` for comparable measurements. Record hardware and conditions.
 - For local racing changes, run `python scripts/benchmark_local.py --headless --frames 300` and record weather and quality conditions.
 - Update PROJECT_HISTORY.md and FILE_MAP.md with verified work. Never claim untested features or Windows builds have passed.
+- Run the isolated release check after packaging. Capture screenshots from the running game only. Keep Windows runner results separate from headless Linux measurements.

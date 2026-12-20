@@ -42,6 +42,8 @@ Verify fresh Windows installation and offline executable startup. Test low graph
 
 Acceptance requires recorded hardware, frame times, build results and a repeatable demo sequence.
 
+The release builder, offline wheel check, native frozen check, screenshot capture and real driving demo are implemented. Windows runner verification and physical laptop testing are tracked in PROJECT_HISTORY.md.
+
 ## Risks and targets
 
 Target 60 FPS at 1280 x 720 on an ordinary laptop. Measure actual performance before claiming the target. Software scaling and crowded scenes can increase frame time. Cache static art, clip drawing and cap particles. Track editing and shared-keyboard rollover need explicit validation. Keep the demo stable by completing each phase before the next.
