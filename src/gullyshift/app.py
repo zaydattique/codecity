@@ -4,6 +4,7 @@ import argparse
 import copy
 import math
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pygame
@@ -12,11 +13,13 @@ from pygame import Vector2
 from gullyshift import design as d
 from gullyshift.audio import Audio
 from gullyshift.config import Settings, load_settings, save_settings, settings_path
+from gullyshift.controls import ControlsScreen, defaults, input_for, load_controls
 from gullyshift.effects import Effects
 from gullyshift.events_ui import EventScreen
 from gullyshift.garage import Profile, load_catalog, load_profile, save_profile
 from gullyshift.garage_ui import GarageScreen
 from gullyshift.illustration import coupe_art
+from gullyshift.local import LocalSession
 from gullyshift.physics import STEP, Car, Input
 from gullyshift.race import Race, format_time
 from gullyshift.records import load_events, save_event
@@ -26,6 +29,7 @@ from gullyshift.session import MODE_IDS, MODES, Session
 from gullyshift.studio_data import compile_track, saved_tracks, track_directory
 from gullyshift.studio_ui import Studio
 from gullyshift.track import Track, load_tracks
+from gullyshift.weather import Weather
 
 
 class Game:
@@ -37,6 +41,17 @@ class Game:
         self.canvas = pygame.Surface(d.SIZE).convert()
         self.fonts = {size: load_font(size) for size in (18, 22, 26, 32, 42, 64, 78)}
         self.audio = Audio(settings.volume)
+        self.controls_path = path.with_name("controls.json")
+        try:
+            self.bindings = load_controls(self.controls_path)
+            self.controls_error = ""
+        except ValueError as exc:
+            self.bindings, self.controls_error = defaults(), str(exc)
+        self.controls_screen = None
+        self.weather = Weather(settings.quality)
+        self.local_surface = pygame.Surface(d.SIZE).convert()
+        self.local_cameras = []
+        self.local_effects = []
         self.builtin_tracks = load_tracks()
         self.track_directory = track_directory(path)
         self.tracks = self.builtin_tracks
@@ -140,29 +155,111 @@ class Game:
             f"{d.RESOLUTIONS[self.settings.resolution][1]}",
             ("Low", "High")[self.settings.quality],
             f"{self.settings.volume}%",
+            ("Day", "Night")[self.settings.lighting],
+            "Rain" if self.settings.rain else "Dry",
+            "Open",
         ]
         for i, (name, value) in enumerate(
-            zip(("Resolution", "Graphics", "Volume"), values, strict=True)
-        ):
-            y = 190 + i * 100
-            if i == self.setting:
-                pygame.draw.rect(c, d.PANEL, (64, y, 1144, 78))
-                pygame.draw.rect(c, d.ORANGE, (64, y, 5, 78))
-            self.label(name, 32, d.WHITE, (88, y + 18))
-            self.label(
-                value, 32, d.ORANGE if i == self.setting else d.MUTED, (1078, y + 18), "topright"
+            zip(
+                ("Resolution", "Graphics", "Volume", "Lighting", "Weather", "Controls"),
+                values,
+                strict=True,
             )
-            self.label("<", 26, d.MUTED, (1100, y + 22))
-            self.label(">", 26, d.MUTED, (1154, y + 22))
+        ):
+            y = 190 + i * 88 if i < 3 else 454 + (i - 3) * 57
+            height = 70 if i < 3 else 49
+            if i == self.setting:
+                pygame.draw.rect(c, d.PANEL, (64, y, 1144, height))
+                pygame.draw.rect(c, d.ORANGE, (64, y, 5, height))
+            self.label(name, 32, d.WHITE, (88, y + 7))
+            self.label(
+                value, 32, d.ORANGE if i == self.setting else d.MUTED, (1078, y + 7), "topright"
+            )
+            if i < 5:
+                self.label("<", 26, d.MUTED, (1100, y + 11))
+                self.label(">", 26, d.MUTED, (1154, y + 11))
         self.label(
-            "Up / Down  Select     Left / Right  Change     Esc  Back", 22, d.MUTED, (64, 567)
+            "Up / Down  Select     Left / Right  Change     Enter  Open     Esc  Back",
+            22,
+            d.MUTED,
+            (64, 640),
         )
         if self.message:
-            self.label(self.message, 22, d.ORANGE, (64, 612))
+            self.label(self.message[:90], 18, d.ORANGE, (64, 680))
         elif not self.audio.available:
-            self.label("Audio device unavailable", 22, d.MUTED, (64, 612))
+            self.label("Audio device unavailable", 18, d.MUTED, (64, 680))
+
+    def open_controls(self):
+        self.controls_screen = ControlsScreen(self.bindings)
+        self.controls_screen.message = self.controls_error
+        self.screen = "controls"
+
+    def local_driving(self):
+        c = self.canvas
+        for i, (car, race, camera, effects) in enumerate(
+            zip(
+                self.session.cars,
+                self.session.races,
+                self.local_cameras,
+                self.local_effects,
+                strict=True,
+            )
+        ):
+            gate = race.gates[race.next_gate] if not race.finished else None
+            top = 300 if camera.mode or (self.local_rear[i] and self.screen == "drive") else 240
+            self.local_surface.set_clip((0, top, 1280, 360))
+            camera.render(
+                self.local_surface,
+                car,
+                gate,
+                self.local_rear[i] and self.screen == "drive",
+                effects,
+                [self.session.cars[1 - i]],
+            )
+            self.weather.draw(
+                self.local_surface, self.settings.lighting, self.settings.rain, camera, car
+            )
+            self.local_surface.set_clip(None)
+            c.blit(self.local_surface, (0, i * 360), (0, top, 1280, 360))
+            y = i * 360
+            pygame.draw.rect(c, d.CHARCOAL, (16, y + 12, 190, 65))
+            pygame.draw.rect(c, d.ORANGE, (16, y + 12, 4, 65))
+            self.label(f"P{i + 1}  {car.speed_kmh}", 32, d.WHITE, (28, y + 14))
+            pygame.draw.rect(c, d.LINE, (28, y + 58, 160, 6))
+            pygame.draw.rect(c, d.ORANGE, (28, y + 58, round(160 * car.nitro / 100), 6))
+            self.label("NITRO", 18, d.MUTED, (132, y + 32))
+            if race.drift.total:
+                self.label(
+                    f"DRIFT {race.drift.total}  x{race.drift.multiplier}",
+                    22,
+                    d.ORANGE,
+                    (220, y + 14),
+                )
+            pygame.draw.rect(c, d.CHARCOAL, (1000, y + 12, 264, 65))
+            self.label(
+                f"P{self.session.live_place(i)}  LAP {race.lap} / 3", 26, d.WHITE, (1010, y + 12)
+            )
+            status = (
+                f"FINISHED  {format_time(race.elapsed)}"
+                if race.finished
+                else (f"CP {(race.next_gate - 1) % len(race.gates)} / {len(race.gates) - 1}")
+            )
+            self.label(status, 18, d.ORANGE, (1010, y + 46))
+            if race.countdown > 0:
+                self.label(str(math.ceil(race.countdown)), 64, d.WHITE, (640, y + 150), "center")
+                b = self.bindings[i]
+                hints = "  ".join(
+                    pygame.key.name(b[a]).upper() for a in ("accelerate", "left", "brake", "right")
+                )
+                self.label(hints, 18, d.WHITE, (640, y + 270), "center")
+        pygame.draw.line(c, d.ORANGE, (0, 359), (1280, 359), 2)
+        if self.screen == "pause":
+            self.draw_pause()
 
     def driving(self):
+        if self.session.mode == "local":
+            self.local_driving()
+            return
         c = self.canvas
         gate = self.race.gates[self.race.next_gate] if not self.race.finished else None
         self.camera.render(
@@ -173,6 +270,7 @@ class Game:
             self.effects,
             self.session.vehicles,
         )
+        self.weather.draw(c, self.settings.lighting, self.settings.rain, self.camera, self.car)
         pygame.draw.rect(c, d.CHARCOAL, (20, 20, 166, 102))
         pygame.draw.rect(c, d.ORANGE, (20, 20, 4, 102))
         self.label(str(self.car.speed_kmh), 42, d.WHITE, (35, 24))
@@ -213,9 +311,16 @@ class Game:
                 (36, 136),
             )
         pygame.draw.rect(c, d.CHARCOAL, (20, 664, 1120, 36))
+        b = self.bindings[0]
+
+        def key(action):
+            return pygame.key.name(b[action]).upper()
+
         self.label(
-            "W / S  Drive / Reverse     A / D  Steer     Space  Drift     "
-            "Shift  Nitro     C  Camera     V  Rear     Esc  Pause",
+            f"{key('accelerate')} / {key('brake')}  Drive     "
+            f"{key('left')} / {key('right')}  Steer     "
+            f"{key('drift')}  Drift     {key('nitro')}  Nitro     {key('camera')}  Camera     "
+            f"{key('rear')}  Rear     Esc  Pause",
             18,
             d.WHITE,
             (30, 670),
@@ -232,25 +337,36 @@ class Game:
         elif self.race.elapsed < 0.7:
             self.label("GO", 78, d.ORANGE, (640, 260), "center")
         if self.screen == "pause":
-            pygame.draw.rect(c, d.CHARCOAL, (420, 208, 440, 300))
-            pygame.draw.rect(c, d.ORANGE, (420, 208, 5, 300))
-            self.label("Paused", 64, d.WHITE, (460, 226))
-            for i, text in enumerate(
-                ("Resume", "Restart", "Track Studio" if self.test_track else "Main menu")
-            ):
-                color = d.ORANGE if i == self.selected else d.MUTED
-                self.label(text, 32, color, (460, 312 + i * 52))
-            self.label("Enter  Select", 18, d.MUTED, (460, 478))
+            self.draw_pause()
+
+    def draw_pause(self):
+        c = self.canvas
+        pygame.draw.rect(c, d.CHARCOAL, (420, 208, 440, 300))
+        pygame.draw.rect(c, d.ORANGE, (420, 208, 5, 300))
+        self.label("Paused", 64, d.WHITE, (460, 226))
+        for i, text in enumerate(
+            ("Resume", "Restart", "Track Studio" if self.test_track else "Main menu")
+        ):
+            color = d.ORANGE if i == self.selected else d.MUTED
+            self.label(text, 32, color, (460, 312 + i * 52))
+        self.label("Enter  Select", 18, d.MUTED, (460, 478))
 
     def results(self):
         c = self.canvas
         c.fill(d.CHARCOAL)
         self.label(
-            "Test Drive Complete" if self.test_track else MODES[self.event_mode] + " Complete",
+            "Local Race Complete"
+            if self.session.mode == "local"
+            else (
+                "Test Drive Complete" if self.test_track else MODES[self.event_mode] + " Complete"
+            ),
             64,
             d.WHITE,
             (64, 45),
         )
+        if self.session.mode == "local":
+            self.local_results()
+            return
         if self.reward:
             self.label(f"+{self.reward} CR", 42, d.ORANGE, (1208, 61), "topright")
         pygame.draw.line(c, d.ORANGE, (64, 136), (1208, 136), 3)
@@ -287,11 +403,28 @@ class Game:
         if self.result_message:
             self.label(self.result_message, 22, d.ORANGE, (80, 610))
 
+    def local_results(self):
+        c = self.canvas
+        winner = self.session.order[0] if self.session.order else None
+        result = "Draw" if isinstance(winner, tuple) else f"Player {winner + 1} wins"
+        self.label(result, 32, d.ORANGE, (1208, 62), "topright")
+        pygame.draw.line(c, d.ORANGE, (64, 136), (1208, 136), 3)
+        for i, race in enumerate(self.session.races):
+            y = 185 + i * 90
+            self.label(f"Player {i + 1}  /  P{self.session.place(i)}", 32, d.WHITE, (80, y))
+            self.label(format_time(race.elapsed), 32, d.ORANGE, (1180, y), "topright")
+            self.label(f"Best lap  {format_time(min(race.lap_times))}", 22, d.MUTED, (80, y + 40))
+        for i, text in enumerate(("Restart", "Main menu")):
+            self.label(text, 32, d.ORANGE if i == self.selected else d.MUTED, (80, 435 + i * 53))
+        self.label("Enter  Select", 22, d.MUTED, (80, 550))
+
     def draw(self):
         if self.screen == "menu":
             self.menu()
         elif self.screen == "settings":
             self.settings_screen()
+        elif self.screen == "controls":
+            self.controls_screen.draw(self.canvas, self.label)
         elif self.screen == "studio":
             self.studio.draw(self.canvas, self.label)
         elif self.screen == "garage":
@@ -329,9 +462,28 @@ class Game:
             self.hero = self._hero_scene()
         self.car = self.make_car()
         self.camera = Camera(self.street, self.car)
-        self.session = Session(
-            self.track, self.car, "time_trial" if self.test_track else MODE_IDS[self.event_mode]
-        )
+        if self.event_mode == 3 and not self.test_track:
+            second = self.make_car()
+            pos, tangent = next(self.track.grid_slots())
+            side = Vector2(-tangent.y, tangent.x)
+            self.car.position = pos + side * 50
+            self.car.heading = math.atan2(tangent.y, tangent.x)
+            second.position = pos
+            second.heading = self.car.heading
+            second.appearance = replace(second.appearance, paint=(second.appearance.paint + 1) % 4)
+            self.session = LocalSession(self.track, self.car, second, self.settings.rain)
+            self.local_cameras = [Camera(self.street, car) for car in self.session.cars]
+            self.local_effects = [Effects(self.settings.quality) for _ in range(2)]
+            self.camera = self.local_cameras[0]
+        else:
+            self.session = Session(
+                self.track,
+                self.car,
+                "time_trial" if self.test_track else MODE_IDS[self.event_mode],
+                wet=self.settings.rain,
+            )
+        self.weather = Weather(self.settings.quality)
+        self.local_rear = [False, False]
         self.race = self.session.race
         self.effects = Effects(self.settings.quality)
         self.rear = False
@@ -408,13 +560,20 @@ class Game:
         self.start()
 
     def change_setting(self, direction):
-        old = Settings(self.settings.resolution, self.settings.quality, self.settings.volume)
+        old = copy.copy(self.settings)
         if self.setting == 0:
             self.settings.resolution = (self.settings.resolution + direction) % len(d.RESOLUTIONS)
         elif self.setting == 1:
             self.settings.quality = (self.settings.quality + direction) % 2
-        else:
+        elif self.setting == 2:
             self.settings.volume = max(0, min(100, self.settings.volume + direction * 5))
+        elif self.setting == 3:
+            self.settings.lighting = 1 - self.settings.lighting
+        elif self.setting == 4:
+            self.settings.rain = not self.settings.rain
+        else:
+            self.open_controls()
+            return
         try:
             save_settings(self.path, self.settings)
         except OSError as exc:
@@ -432,10 +591,32 @@ class Game:
             self.camera = Camera(self.street, self.car)
             self.effects = Effects(self.settings.quality)
             self.hero = self._hero_scene()
+        self.weather = Weather(self.settings.quality)
         self.audio.set_volume(self.settings.volume)
         self.audio.select()
 
     def event(self, event):
+        if self.screen == "controls" and event.type != pygame.QUIT:
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE and not self.controls_screen.waiting:
+                    self.screen = "settings"
+                else:
+                    self.controls_screen.key(event.key, self.controls_path)
+                    self.bindings = self.controls_screen.bindings
+            elif (
+                event.type == pygame.MOUSEBUTTONDOWN
+                and event.button == 1
+                and hasattr(self, "viewport")
+            ):
+                x, y = event.pos
+                if self.viewport.collidepoint(x, y):
+                    self.controls_screen.click(
+                        (
+                            (x - self.viewport.x) * 1280 / self.viewport.width,
+                            (y - self.viewport.y) * 720 / self.viewport.height,
+                        )
+                    )
+            return
         if self.screen == "studio" and event.type != pygame.QUIT:
             if event.type in (pygame.KEYDOWN, pygame.TEXTINPUT):
                 self.studio_result(self.studio.key(event))
@@ -485,9 +666,11 @@ class Game:
                 self.garage_error = self.garage.error
             elif self.screen == "settings":
                 if key in (pygame.K_UP, pygame.K_w):
-                    self.setting = (self.setting - 1) % 3
+                    self.setting = (self.setting - 1) % 6
                 elif key in (pygame.K_DOWN, pygame.K_s):
-                    self.setting = (self.setting + 1) % 3
+                    self.setting = (self.setting + 1) % 6
+                elif key in (pygame.K_RETURN, pygame.K_SPACE) and self.setting == 5:
+                    self.open_controls()
                 elif key in (pygame.K_LEFT, pygame.K_a):
                     self.change_setting(-1)
                 elif key in (pygame.K_RIGHT, pygame.K_d):
@@ -495,7 +678,11 @@ class Game:
             elif self.screen == "drive":
                 if key == pygame.K_r:
                     self.start()
-                elif key == pygame.K_c:
+                elif self.session.mode == "local":
+                    for i in range(2):
+                        if key == self.bindings[i]["camera"]:
+                            self.local_cameras[i].cycle()
+                elif key == self.bindings[0]["camera"]:
                     self.camera.cycle()
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if self.screen in (
@@ -518,14 +705,19 @@ class Game:
                         self.garage.click(x, y)
                         self.profile = self.garage.profile
                         self.garage_error = self.garage.error
-                    if self.screen == "settings" and 64 <= x <= 1208 and 190 <= y < 468:
-                        row = int((y - 190) // 100)
-                        if row < 3 and (y - 190) % 100 < 78:
-                            self.setting = row
-                            if x >= 1140:
-                                self.change_setting(1)
-                            elif x >= 1080:
-                                self.change_setting(-1)
+                    if self.screen == "settings" and 64 <= x <= 1208:
+                        for row in range(6):
+                            top = 190 + row * 88 if row < 3 else 454 + (row - 3) * 57
+                            height = 70 if row < 3 else 49
+                            if top <= y < top + height:
+                                self.setting = row
+                                if row == 5:
+                                    self.open_controls()
+                                elif x >= 1140:
+                                    self.change_setting(1)
+                                elif x >= 1080:
+                                    self.change_setting(-1)
+                                break
                     if self.screen == "pause" and 450 <= x <= 840 and 310 <= y < 468:
                         self.selected = min(2, int((y - 310) // 52))
                         self.activate()
@@ -539,27 +731,43 @@ class Game:
                                 self.activate()
                                 break
 
-    def update(self, elapsed: float, controls: Input):
+    def update(self, elapsed: float, controls: Input, controls2: Input | None = None):
         if self.screen == "garage":
             keys = pygame.key.get_pressed()
             self.garage.angle += (int(keys[pygame.K_e]) - int(keys[pygame.K_q])) * elapsed
         if self.screen != "drive":
             self.accumulator = 0
-            self.audio.update_engine(0, False)
+            self.audio.update_game([], False)
             return
+        controls2 = controls2 or Input()
+        local = self.session.mode == "local"
         self.rear = controls.rear
+        if local:
+            self.local_rear = [controls.rear, controls2.rear]
+        self.weather.step(min(max(elapsed, 0), 0.1))
         self.accumulator += min(max(elapsed, 0), 0.1)
         while self.accumulator >= STEP:
             self.accumulator -= STEP
             if self.race.countdown > 0:
                 self.race.countdown = max(0, self.race.countdown - STEP)
+                if local:
+                    self.session.races[1].countdown = self.race.countdown
                 continue
-            self.session.step(controls, STEP)
-            self.effects.step(self.car, STEP)
-            self.camera.follow(self.car, STEP)
-            if self.race.finished:
+            if local:
+                self.session.step(controls, STEP, controls2)
+                for car, camera, effects in zip(
+                    self.session.cars, self.local_cameras, self.local_effects, strict=True
+                ):
+                    effects.step(car, STEP)
+                    camera.follow(car, STEP)
+            else:
+                self.session.step(controls, STEP)
+                self.effects.step(self.car, STEP)
+                self.camera.follow(self.car, STEP)
+            finished = self.session.finished if local else self.race.finished
+            if finished:
                 self.screen, self.selected = "results", 0
-                if self.test_track:
+                if self.test_track or local:
                     break
                 try:
                     self.record_values = save_event(
@@ -587,22 +795,24 @@ class Game:
                     except (OSError, ValueError) as exc:
                         self.result_message = f"Could not save garage reward: {exc}"
                 break
-        self.audio.update_engine(
-            self.car.velocity.length(), self.race.countdown <= 0 and self.screen == "drive"
+        cars = (
+            tuple(
+                None if race.finished else car
+                for car, race in zip(self.session.cars, self.session.races, strict=True)
+            )
+            if local
+            else (self.car,)
+        )
+        self.audio.update_game(
+            cars,
+            self.race.countdown <= 0 and self.screen == "drive",
+            self.settings.rain,
+            min(max(elapsed, 0), 0.1),
         )
 
 
-def keyboard_input() -> Input:
-    keys = pygame.key.get_pressed()
-    return Input(
-        float(keys[pygame.K_w] or keys[pygame.K_UP]),
-        float(keys[pygame.K_d] or keys[pygame.K_RIGHT])
-        - float(keys[pygame.K_a] or keys[pygame.K_LEFT]),
-        bool(keys[pygame.K_s] or keys[pygame.K_DOWN]),
-        bool(keys[pygame.K_SPACE]),
-        bool(keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]),
-        bool(keys[pygame.K_v]),
-    )
+def keyboard_input(bindings=None, player=0, single=True) -> Input:
+    return input_for(bindings or defaults(), player, pygame.key.get_pressed(), single)
 
 
 def main():
@@ -628,7 +838,12 @@ def main():
             elapsed = clock.tick(60) / 1000
             for event in pygame.event.get():
                 game.event(event)
-            game.update(elapsed, keyboard_input())
+            local = game.screen == "drive" and game.session.mode == "local"
+            game.update(
+                elapsed,
+                keyboard_input(game.bindings, single=not local),
+                keyboard_input(game.bindings, 1, single=False) if local else Input(),
+            )
             game.draw()
             frames += 1
             if args.frames > 0 and frames >= args.frames:

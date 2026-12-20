@@ -4,9 +4,9 @@ An offline urban arcade racer set on fictional streets inspired by Lahore. The g
 
 ## Current build
 
-Phase 4 adds Track Studio for creating, testing and sharing local circuits. Phase 3 includes three tracks and three playable modes. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
+Phase 5 adds local split-screen racing, independent controls, day and night lighting, rain and updated sound. Phase 4 adds Track Studio for creating, testing and sharing local circuits. Phase 3 includes three tracks and three playable modes. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
 
-The garage includes three fictional cars, paint, wheels, decals and persistent performance upgrades. Circuit finishes earn credits. The driving system includes reverse, nitro, checkpoints, drift combos, countdown, pause, restart and three camera views. Local multiplayer remains planned.
+The garage includes three fictional cars, paint, wheels, decals and persistent performance upgrades. Circuit finishes earn credits. The driving system includes reverse, nitro, checkpoints, drift combos, countdown, pause, restart and three camera views. Local Race supports two players on one keyboard.
 
 ## Install
 
@@ -32,23 +32,25 @@ python -m pip download --only-binary=:all: pygame-ce==2.5.3 setuptools==75.8.2 w
 .\.venv\Scripts\python.exe -m pip install --no-index --no-build-isolation -e .
 ```
 
-Settings, garage progress and event records are saved under the user's local application data directory on Windows. Use `--settings PATH` to choose a file. On Linux the default is the XDG config directory.
+Settings, controls, garage progress and event records are saved under the user's local application data directory on Windows. Use `--settings PATH` to choose a file. On Linux the default is the XDG config directory.
 
 ## Controls
 
-| Action | Keys |
-| --- | --- |
-| Menu selection | Up / Down or W / S |
-| Select | Enter or Space |
-| Accelerate | W or Up |
-| Brake / reverse | S or Down, hold at rest for reverse |
-| Steer | A / D or Left / Right |
-| Handbrake / drift | Space |
-| Nitro | Hold Shift |
-| Cycle camera | C |
-| Rear view | Hold V |
-| Pause or back | Esc |
-| Restart drive | R |
+| Action | Player 1 | Player 2 |
+| --- | --- | --- |
+| Accelerate | W | Up |
+| Brake / reverse | S | Down |
+| Steer | A / D | Left / Right |
+| Drift | Space | Right Ctrl |
+| Nitro | Left Shift | Right Shift |
+| Camera | C | Period |
+| Rear view | Hold V | Hold Slash |
+
+In single-player modes the arrow keys and Right Shift also work with the default Player 1 controls. Pause with Esc and restart with R. Menu selection uses arrows or W / S and Enter or Space.
+
+Choose Local Race in Play for a horizontal split screen. Each player has their own car, camera, controls, lap clock and result. Both use the active garage build with different paint. The race ends when both finish. Local races do not change personal records or garage credits.
+
+Settings includes Lighting, Weather and Controls. Night and rain can be enabled independently. Rain reduces grip and braking. Open Controls to rebind keys for either player. Tab switches players, arrows select an action, Enter waits for a key, and R restores defaults. Bindings must be unique. Esc cancels a pending binding or returns to Settings.
 
 In Play and Records, use Tab to switch between Mode and Track and arrows or WASD to select. In Play, Enter moves focus to Track, then starts the race. Click a mode, track or Start race to use the mouse.
 
@@ -89,6 +91,14 @@ Images must be non-interlaced 8-bit grayscale, RGB or RGBA PNGs up to 256 x 256 
 ```
 
 For a headless smoke check on any supported platform, set SDL_VIDEODRIVER and SDL_AUDIODRIVER to `dummy`, then run `python -m gullyshift --frames 5`. The benchmark accepts `--headless` and `--output PATH`. Recorded measurements and limitations are in PROJECT_HISTORY.md.
+
+For split-screen performance checks, run
+
+```powershell
+.\.venv\Scripts\python.exe scripts/benchmark_local.py --headless --frames 300
+```
+
+Headless results measure software rendering throughput on the test machine. They do not establish performance on a Windows laptop.
 
 ## Windows executable
 

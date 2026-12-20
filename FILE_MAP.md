@@ -29,6 +29,9 @@
 - src/gullyshift/audio.py synthesizes local sound effects.
 - src/gullyshift/config.py validates and persists settings.
 - src/gullyshift/design.py defines shared colors and display sizes.
+- src/gullyshift/controls.py validates and remaps independent keyboard bindings.
+- src/gullyshift/local.py manages two-player race clocks, contacts and results.
+- src/gullyshift/weather.py draws bounded rain and night lighting.
 - src/gullyshift/effects.py manages bounded tyre marks, smoke and impact shake.
 - src/gullyshift/events_ui.py draws mode and track selection and event records.
 - src/gullyshift/studio_data.py validates, compiles and stores portable tracks and PNG scenery.
@@ -49,6 +52,7 @@
 ## Tools and tests
 
 - scripts/benchmark.py measures the game update and draw path.
+- scripts/benchmark_local.py measures split-screen performance across weather and quality settings.
 - scripts/benchmark_studio.py measures the editor and custom test-drive rendering.
 - scripts/build_windows.py builds the Windows executable with PyInstaller.
 - scripts/launch.py is the executable entry point.
@@ -58,5 +62,6 @@
 - tests/test_physics.py checks movement, collisions, drift and repeatability.
 - tests/test_race.py verifies race progression, reverse, nitro, drift scoring and records.
 - tests/test_garage.py checks purchases, persistence, tuning, recovery and appearance rendering.
+- tests/test_local.py verifies independent races, bindings, weather and pause.
 - tests/test_studio.py verifies editing, validation, persistence, rendering and actual test drives.
 - tests/test_sessions.py checks track geometry, autonomous races, mode rules, records and navigation.

@@ -85,8 +85,8 @@ class Driver:
             controls = self.controls
         return controls
 
-    def step(self, track: Track, others: list[Car], dt: float):
-        self.car.step(self.drive_input(track, others, dt), track, dt)
+    def step(self, track: Track, others: list[Car], dt: float, wet=False):
+        self.car.step(self.drive_input(track, others, dt), track, dt, wet)
 
 
 def resolve_contact(a: Car, b: Car):
@@ -109,10 +109,11 @@ def resolve_contact(a: Car, b: Car):
 
 
 class Session:
-    def __init__(self, track: Track, player: Car, mode: str = "circuit"):
+    def __init__(self, track: Track, player: Car, mode: str = "circuit", wet=False):
         if mode not in MODE_IDS:
             raise ValueError("Invalid race mode")
         self.track, self.player, self.mode = track, player, mode
+        self.wet = wet
         self.race = Race(
             track,
             target_laps=3 if mode == "circuit" else 1 if mode == "time_trial" else None,
@@ -185,9 +186,11 @@ class Session:
         active = [d for d in self.rivals if not d.race.finished] + self.traffic
         previous = self.player.position.copy()
         old_positions = {id(d): d.car.position.copy() for d in active}
-        self.player.step(controls, self.track, dt)
+        self.player.step(controls, self.track, dt, self.wet)
         for driver in active:
-            driver.step(self.track, [self.player] + [d.car for d in active if d is not driver], dt)
+            driver.step(
+                self.track, [self.player] + [d.car for d in active if d is not driver], dt, self.wet
+            )
         cars = [self.player] + [d.car for d in active]
         for i, a in enumerate(cars):
             for b in cars[i + 1 :]:

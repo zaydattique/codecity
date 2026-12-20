@@ -10,7 +10,7 @@ from gullyshift.session import MODE_IDS, MODES
 class EventScreen:
     def __init__(self, tracks, mode=0, track=0, records=False):
         self.tracks = tracks
-        self.mode = mode
+        self.mode = min(mode, 2) if records else mode
         self.track = track
         self.focus = 0
         self.records = records
@@ -31,13 +31,13 @@ class EventScreen:
 
     def move(self, amount):
         if self.focus == 0:
-            self.mode = (self.mode + amount) % len(MODES)
+            self.mode = (self.mode + amount) % (len(MODES) + int(not self.records))
         else:
             self.track = (self.track + amount) % len(self.tracks)
 
     def click(self, x, y):
         if 48 <= x <= 545 and 175 <= y < 421:
-            self.mode = min(2, int((y - 175) // 82))
+            self.mode = min(2 if self.records else 3, int((y - 175) // 61))
             self.focus = 0
         elif 575 <= x <= 1230 and 175 <= y < 421:
             index = (self.track // 3) * 3 + min(2, int((y - 175) // 82))
@@ -58,12 +58,13 @@ class EventScreen:
         pygame.draw.line(canvas, d.LINE, (48, 119), (1230, 119), 2)
         label("Mode", 26, d.MUTED, (48, 136))
         label("Track", 26, d.MUTED, (575, 136))
-        for i, mode in enumerate(MODES):
-            y = 175 + i * 82
+        modes = MODES if self.records else (*MODES, "Local Race")
+        for i, mode in enumerate(modes):
+            y = 175 + i * 61
             if i == self.mode:
-                pygame.draw.rect(canvas, d.PANEL, (48, y, 497, 74))
-                pygame.draw.rect(canvas, d.ORANGE, (48, y, 4 if self.focus == 0 else 2, 74))
-            label(mode, 32, d.WHITE if i == self.mode else d.MUTED, (64, y + 16))
+                pygame.draw.rect(canvas, d.PANEL, (48, y, 497, 55))
+                pygame.draw.rect(canvas, d.ORANGE, (48, y, 4 if self.focus == 0 else 2, 55))
+            label(mode, 32, d.WHITE if i == self.mode else d.MUTED, (64, y + 8))
         first = (self.track // 3) * 3
         if len(self.tracks) > 3:
             label(
@@ -77,7 +78,7 @@ class EventScreen:
             y = 175 + i * 82
             if first + i == self.track:
                 pygame.draw.rect(canvas, d.PANEL, (575, y, 655, 74))
-                pygame.draw.rect(canvas, d.ORANGE, (575, y, 4 if self.focus == 1 else 2, 74))
+                pygame.draw.rect(canvas, d.ORANGE, (575, y, 4 if self.focus == 1 else 2, 55))
             label(track.name, 32, d.WHITE if first + i == self.track else d.MUTED, (591, y + 16))
 
         stage = pygame.Rect(48, 440, 1182, 163)
@@ -118,6 +119,7 @@ class EventScreen:
                 "3 laps  /  3 rivals",
                 "90 seconds  /  Highest drift score",
                 "1 lap  /  Best time",
+                "3 laps  /  2 players",
             )
             label(rules[self.mode], 32, d.WHITE, (435, 487))
         label("Tab  Focus     Arrows  Select     Esc  Back", 22, d.MUTED, (48, 674))

@@ -34,7 +34,7 @@ Acceptance requires a complete track created and driven without editing code. Va
 
 Add two independent player inputs, split views as needed, pause/resume, audio polish, day/night/rain and bounded effects.
 
-Acceptance requires both players to control their own cars on one keyboard, with independent results and no simulation during pause.
+Acceptance requires both players to control their own cars on one keyboard, with independent results and no simulation during pause. Verify key rebinding, wet braking and grip, split-screen camera controls, sound levels and frame times in both resolutions.
 
 ## Phase 6: Release
 
