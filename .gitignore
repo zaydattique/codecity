@@ -16,3 +16,5 @@ wheelhouse/
 garage.json
 records.json
 garage.invalid-*.json
+
+events.json

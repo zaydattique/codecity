@@ -79,3 +79,35 @@ Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. 
 | 960 x 540 | Low | Isometric | 352.37 | 2.626 | 4.019 |
 | 960 x 540 | Low | Chase | 139.06 | 6.747 | 10.597 |
 | 960 x 540 | Low | Close | 157.19 | 6.149 | 8.306 |
+
+
+## 2026-12-20: Phase 3
+
+- Added Walled Bazaar and Ring Express alongside Canal Ring, with separate layouts, widths, scenery seeds and palettes.
+- Added Circuit Race with three steering and braking rivals, four traffic cars, contact response and live position.
+- Added a 90 second Drift Challenge and a single-lap Time Trial. Play and Records support track and mode selection.
+- Added per-event personal bests and preserved existing circuit records when first saving event records.
+- Passed 53 tests, Ruff lint and formatting checks on Linux. Automated drivers completed real three-lap races on all three tracks and time trials on each track.
+- Built and installed a fresh wheel in a clean environment. SDL dummy launch and installed circuit rendering passed for all tracks.
+- Reviewed SDL renders of event selection and driving at 1280 x 720 and Records at 960 x 540. Native Windows interaction and packaging remain unverified.
+
+### Phase 3 benchmark
+
+Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. SDL dummy video and audio. Canal Ring Circuit Race with three rivals, four traffic cars and a route-following test driver. Each setting used 60 warmup frames and 300 uncapped update and draw frames. No vsync was requested. These measurements do not establish Windows laptop performance.
+
+| Resolution | Quality | Camera | FPS | Median ms | p95 ms |
+| --- | --- | --- | ---: | ---: | ---: |
+| 1280 x 720 | High | Isometric | 191.14 | 5.068 | 6.401 |
+| 1280 x 720 | High | Chase | 95.27 | 10.243 | 12.709 |
+| 1280 x 720 | High | Close | 104.03 | 9.437 | 11.400 |
+| 960 x 540 | High | Isometric | 153.61 | 6.342 | 7.968 |
+| 960 x 540 | High | Chase | 84.77 | 11.080 | 14.401 |
+| 960 x 540 | High | Close | 82.02 | 11.540 | 16.899 |
+| 1280 x 720 | Low | Isometric | 162.30 | 5.841 | 8.698 |
+| 1280 x 720 | Low | Chase | 113.24 | 8.436 | 11.548 |
+| 1280 x 720 | Low | Close | 118.16 | 8.202 | 11.052 |
+| 960 x 540 | Low | Isometric | 148.44 | 6.437 | 8.803 |
+| 960 x 540 | Low | Chase | 103.11 | 9.376 | 11.825 |
+| 960 x 540 | Low | Close | 110.54 | 8.721 | 10.788 |
+
+Repeat with `python scripts/benchmark.py --headless --frames 300`.

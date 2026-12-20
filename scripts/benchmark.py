@@ -24,7 +24,8 @@ def main():
 
     from gullyshift.app import Game
     from gullyshift.config import Settings
-    from gullyshift.physics import Input
+    from gullyshift.physics import STEP
+    from gullyshift.session import Driver
 
     pygame.display.init()
     pygame.font.init()
@@ -37,18 +38,25 @@ def main():
                     game.start()
                     game.race.countdown = 0
                     game.camera.mode = mode
-                    for _ in range(60):
-                        game.update(1 / 60, Input(throttle=1))
-                        game.draw()
-                    times = []
-                    for frame in range(args.frames):
-                        start = time.perf_counter()
-                        if frame % 180 == 0:
+                    driver = Driver(game.car, 0, 145)
+
+                    def frame_step(game=game, mode=mode):
+                        nonlocal driver
+                        if game.screen != "drive":
                             game.start()
                             game.race.countdown = 0
                             game.camera.mode = mode
-                        game.update(1 / 60, Input(throttle=1))
+                            driver = Driver(game.car, 0, 145)
+                        controls = driver.drive_input(game.track, game.session.vehicles, STEP)
+                        game.update(1 / 60, controls)
                         game.draw()
+
+                    for _ in range(60):
+                        frame_step()
+                    times = []
+                    for _ in range(args.frames):
+                        start = time.perf_counter()
+                        frame_step()
                         times.append((time.perf_counter() - start) * 1000)
                     ordered = sorted(times)
                     results.append(
@@ -81,7 +89,10 @@ def main():
         "python": platform.python_version(),
         "pygame": pygame.version.ver,
         "video": "dummy" if args.headless else "window",
-        "conditions": "60 warmup frames, uncapped update and draw, no vsync requested",
+        "conditions": (
+            "Canal Ring circuit with 3 rivals and 4 traffic cars, route-following test driver, "
+            "60 warmup frames, uncapped update and draw, no vsync requested"
+        ),
         "results": results,
     }
     output = json.dumps(report, indent=2)

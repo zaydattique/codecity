@@ -64,7 +64,7 @@ class Perspective:
                     self.skyline, color, [(tower - 2, 40), (tower + 3, 29), (tower + 8, 40)]
                 )
 
-    def render(self, target, car, heading, mode, rear, gate, effects=None):
+    def render(self, target, car, heading, mode, rear, gate, effects=None, vehicles=()):
         forward = Vector2(math.cos(heading), math.sin(heading))
         if rear:
             forward = -forward
@@ -160,11 +160,7 @@ class Perspective:
             depth = (center - origin).dot(forward)
             if 0 < depth < 1700 and abs((center - origin).dot(right)) < depth * 1.2 + 180:
                 buildings.append((depth, item))
-        colors = [
-            ((121, 99, 74), (151, 128, 93)),
-            ((85, 106, 99), (114, 132, 116)),
-            ((122, 89, 70), (151, 111, 82)),
-        ]
+        colors = d.CITY_PALETTES[self.street.track.id]
         for _, (x, y, w, h, tall, style) in sorted(buildings, reverse=True):
             base = [Vector2(a, b) for a, b in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))]
             low = [camera_point(p, 0) for p in base]
@@ -173,7 +169,8 @@ class Perspective:
             for _, i in sorted(faces, reverse=True):
                 j = (i + 1) % 4
                 polygon(
-                    colors[style][0] if i % 2 else (80, 72, 59), [low[i], low[j], top[j], top[i]]
+                    colors[style][0] if i % 2 else colors[style][1],
+                    [low[i], low[j], top[j], top[i]],
                 )
                 for k in range(1, 4) if self.street.quality else ():
                     a = base[i].lerp(base[j], k / 5)
@@ -187,7 +184,7 @@ class Perspective:
                             camera_point(a, tall * 0.63),
                         ],
                     )
-            polygon(colors[style][1], top)
+            polygon(colors[style][2], top)
 
         for pos, tangent, side in self.lamps:
             depth = (pos - origin).dot(forward)
@@ -229,7 +226,7 @@ class Perspective:
                     ],
                 )
 
-        if not rear:
+        def vehicle_model(car):
             f = Vector2(math.cos(car.heading), math.sin(car.heading))
             s = Vector2(-f.y, f.x)
             paint = car.appearance.color
@@ -304,6 +301,16 @@ class Perspective:
             vehicle(
                 (250, 135, 57), [(-18, -8, 10.2), (-15, -8, 10.2), (-15, 8, 10.2), (-18, 8, 10.2)]
             )
+
+        visible = list(vehicles)
+        if not rear:
+            visible.append(car)
+        for other in sorted(
+            visible, key=lambda item: camera_point(item.position, 0)[1], reverse=True
+        ):
+            x, depth, z = camera_point(other.position, 0)
+            if near <= depth <= 3000 and abs(x) < depth * 1.2:
+                vehicle_model(other)
 
         if effects:
             for puff in effects.puffs:

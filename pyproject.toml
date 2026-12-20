@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gullyshift"
-version = "0.2.0"
+version = "0.3.0"
 description = "An offline urban arcade racer"
 requires-python = ">=3.12,<3.13"
 dependencies = ["pygame-ce==2.5.3"]
@@ -17,7 +17,7 @@ where = ["src"]
 
 [tool.setuptools.data-files]
 "share/gullyshift/assets" = ["assets/barlow-bold.b85", "assets/OFL.txt"]
-"share/gullyshift/data" = ["data/canal_ring.json", "data/cars.json"]
+"share/gullyshift/data" = ["data/canal_ring.json", "data/cars.json", "data/walled_bazaar.json", "data/ring_express.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

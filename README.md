@@ -4,11 +4,9 @@ An offline urban arcade racer set on fictional streets inspired by Lahore. The g
 
 ## Current build
 
-Phase 2 adds a garage with three fictional cars, live paint, wheel and decal previews, performance upgrades and persistent unlocks. Each car has distinct handling. Finish circuits to earn credits and unlock the next cars.
+Phase 3 includes three tracks and three playable modes. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
 
-The game includes a three-lap Canal Ring circuit with a countdown, ordered checkpoints, lap timing, drift scoring, combos, nitro and local personal bests. Drive in isometric, chase or close view, or hold the rear view key. Braking engages reverse after a short hold at rest. The game includes bounded tyre marks, smoke and impact shake in the isometric view.
-
-Rivals, additional tracks and Track Studio remain planned. Personal records and the garage are saved beside the settings file.
+The garage includes three fictional cars, paint, wheels, decals and persistent performance upgrades. Circuit finishes earn credits. The driving system includes reverse, nitro, checkpoints, drift combos, countdown, pause, restart and three camera views. Track Studio and local multiplayer remain planned.
 
 ## Install
 
@@ -34,7 +32,7 @@ python -m pip download --only-binary=:all: pygame-ce==2.5.3 setuptools==75.8.2 w
 .\.venv\Scripts\python.exe -m pip install --no-index --no-build-isolation -e .
 ```
 
-Settings are saved under the user's local application data directory on Windows. Use `--settings PATH` to choose a file. On Linux the default is the XDG config directory.
+Settings, garage progress and event records are saved under the user's local application data directory on Windows. Use `--settings PATH` to choose a file. On Linux the default is the XDG config directory.
 
 ## Controls
 
@@ -51,6 +49,8 @@ Settings are saved under the user's local application data directory on Windows.
 | Rear view | Hold V |
 | Pause or back | Esc |
 | Restart drive | R |
+
+In Play and Records, use Tab to switch between Mode and Track and arrows or WASD to select. In Play, Enter moves focus to Track, then starts the race. Click a mode, track or Start race to use the mouse.
 
 Menu, settings arrows, pause and result options also accept mouse clicks. In Settings use Left / Right or A / D to change the selected value.
 

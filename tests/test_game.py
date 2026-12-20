@@ -40,6 +40,8 @@ def test_menu_settings_and_persistence(game):
 
 def test_drive_pause_restart(game):
     key(game, pygame.K_RETURN)
+    key(game, pygame.K_RETURN)
+    key(game, pygame.K_RETURN)
     assert game.screen == "drive"
     start = game.car.position.copy()
     game.update(0.08, Input(throttle=1))
@@ -63,7 +65,7 @@ def test_drive_pause_restart(game):
 def test_resized_viewport_mouse_selects(game):
     game.window = pygame.display.set_mode((960, 540), pygame.RESIZABLE)
     game.draw()
-    game.event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(90, 325)))
+    game.event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(90, 285)))
     assert game.screen == "settings"
 
 
@@ -91,6 +93,8 @@ def test_settings_mouse_arrows(game):
 
 def test_camera_modes_and_rear_view(game):
     key(game, pygame.K_RETURN)
+    key(game, pygame.K_RETURN)
+    key(game, pygame.K_RETURN)
     for expected in (1, 2, 0):
         key(game, pygame.K_c)
         assert game.camera.mode == expected
@@ -101,6 +105,8 @@ def test_camera_modes_and_rear_view(game):
 
 
 def test_countdown_pause_and_results_flow(game, monkeypatch):
+    key(game, pygame.K_RETURN)
+    key(game, pygame.K_RETURN)
     key(game, pygame.K_RETURN)
     key(game, pygame.K_ESCAPE)
     countdown = game.race.countdown
@@ -117,7 +123,7 @@ def test_countdown_pause_and_results_flow(game, monkeypatch):
     monkeypatch.setattr(game.race, "step", finish)
     game.update(0.02, Input(throttle=1))
     assert game.screen == "results"
-    assert game.path.with_name("records.json").exists()
+    assert game.path.with_name("events.json").exists()
     assert game.profile.finishes == 1
     assert game.profile.credits == 250
     assert game.garage_path.exists()
