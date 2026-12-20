@@ -1,29 +1,71 @@
-# BloomLogic
+# GULLYSHIFT: Drift League
 
-BloomLogic is a native, offline Python learning application built around interactive 3D real-world exhibits. Learners predict an outcome, read and edit Python conditions, observe physical consequences, compare results and practice independently.
+An offline urban arcade racer set on fictional streets inspired by Lahore. The game uses Python, Pygame CE and a cached isometric street renderer.
 
-## Current release: 1.0.1
-The If / Else greenhouse controller is the implemented lesson. The library contains fourteen exhibit concepts; the remaining thirteen are not playable simulations. The lesson includes guided voice and text, dry/moist predictions, actual executed-line tracing, comparisons and Boolean concepts, irrigation experiments, timeline seek/step, plant stress comparison and a temperature-controlled ventilation exercise.
+## Current build
 
-### Windows installation
-Download the release artifact from [the successful 1.0.1 workflow](https://github.com/zaydattique/codecity/actions/runs/45792172356/artifacts/15102988213). GitHub wraps the portable ZIP in an artifact archive; extract that outer archive if necessary, then extract BloomLogic-Windows.zip. Open BloomLogic.exe in the extracted BloomLogic folder. Keep _internal and licenses beside it. No separately installed Python, Blender or internet is needed for normal operation. See OPEN_GREENHOUSE.md for controls and troubleshooting.
+Phase 0 includes a working title menu, Canal Ring driving prototype, acceleration, braking, steering, handbrake, road collisions, a follow camera and pause/restart. Resolution, graphics quality and volume persist locally. The title art and street geometry are original. The bundled Barlow Condensed font is distributed under the SIL Open Font License in assets/OFL.txt.
 
-Release revision: `901ef49a1e4b90aae0a30d2d7afea405936a1aca`; merged in `708642dbce03163b6dd71e23ac1a4a8bd261fd00`.
-Portable archive SHA-256: `550778e2546dfbf9aded1816cfaf3d253527eece9b4a7877f2a46eaa671c5e41`.
-Archive bytes: 103,272,636; 1,668 files verified. Evidence artifact: [release audit](https://github.com/zaydattique/codecity/actions/runs/45792172356/artifacts/15103411879).
+Race rules, laps, rivals, garage, records and Track Studio are planned for later phases. The driving prototype does not award race results.
 
-### Verification and limitations
-Hosted Linux and Windows core tests, native rendering, X11 real input, clean packaged Windows extraction, blocked-network walkthrough, independent process resume and texture-failure regression passed. Version 1.0 had a real physical Windows texture crash; 1.0.1 converts native filenames, verifies PNG maps and disables failed optional maps instead of terminating the lesson. Physical user-device retest is still required. Do not distribute 1.0.
-Graphics are not photorealistic, narration is synthetic, facial lip sync is absent, plant growth uses discrete geometry samples, and the model is illustrative rather than scientific. Performance targets remain unverified on physical GPUs.
+## Install
 
-## Development
-Python 3.13, Panda3D 1.10.16, panda3d-gltf 1.3.0, Blender 4.5 LTS for art, PyInstaller 6.16.0 for Windows packaging. Install pinned dependencies with `python -m pip install -r requirements.txt`, then run `python -m unittest discover -s tests -v`. Actual GUI requires the verified runtime asset bundle in runtime/; follow FILEMAP.md and the Windows workflow. The internal Python package retains its existing technical name.
+Use Python 3.12. From PowerShell in the project directory run
 
-## Documentation
-- AGENTS.md / CLAUDE.md: active rules.
-- ROADMAP.md: curriculum, current gate and next work.
-- ARCHITECTURE.md / FILEMAP.md: runtime and source structure.
-- ASSET_REGISTRY.md / THIRD_PARTY_NOTICES.md: provenance and licenses.
-- PERFORMANCE.md: measured results and targets.
-- HISTORY.md: chronological changes and failures.
-- OPEN_GREENHOUSE.md: student installation and controls.
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m gullyshift
+```
+
+The installed game runs without internet. To prepare dependencies for an offline Windows machine, download compatible wheels on a connected Windows machine using Python 3.12, then transfer the project and wheel directory. Editable installation also needs the pinned build tools.
+
+```powershell
+python -m pip download --only-binary=:all: pygame-ce==2.5.3 setuptools==75.8.2 wheel==0.45.1 -d wheelhouse
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links wheelhouse setuptools==75.8.2 wheel==0.45.1 pygame-ce==2.5.3
+.\.venv\Scripts\python.exe -m pip install --no-index --no-build-isolation -e .
+```
+
+Settings are saved under the user's local application data directory on Windows. Use `--settings PATH` to choose a file. On Linux the default is the XDG config directory.
+
+## Controls
+
+| Action | Keys |
+| --- | --- |
+| Menu selection | Up / Down or W / S |
+| Select | Enter or Space |
+| Accelerate | W or Up |
+| Brake | S or Down |
+| Steer | A / D or Left / Right |
+| Handbrake | Space |
+| Pause or back | Esc |
+| Restart drive | R |
+
+Menu items and settings arrows also accept mouse clicks. In Settings use Left / Right or A / D to change the selected value.
+
+## Checks
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe scripts/benchmark.py --frames 300
+```
+
+For a headless smoke check on any supported platform, set SDL_VIDEODRIVER and SDL_AUDIODRIVER to `dummy`, then run `python -m gullyshift --frames 5`. The benchmark accepts `--headless` and `--output PATH`. Recorded measurements and limitations are in PROJECT_HISTORY.md.
+
+## Windows executable
+
+On Windows run
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+.\.venv\Scripts\python.exe scripts/build_windows.py
+.\dist\GullyShift.exe
+```
+
+The build script uses PyInstaller and bundles the game resources. Native Windows packaging and laptop performance still require verification.
+
+## Project documents
+
+PROJECT_PLAN.md defines phase acceptance. FILE_MAP.md describes the source tree. PROJECT_HISTORY.md records completed work and test conditions.

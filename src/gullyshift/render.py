@@ -1,0 +1,308 @@
+"""Cached isometric street art and lightweight dynamic sprites."""
+
+import math
+import random
+
+import pygame
+from pygame import Vector2
+
+from gullyshift import design as d
+from gullyshift.physics import Car
+from gullyshift.track import Track
+
+
+def project(p: Vector2) -> Vector2:
+    return Vector2(0.90 * p.x - 0.65 * p.y, 0.42 * p.x + 0.55 * p.y)
+
+
+def points(vectors):
+    return [(round(v.x), round(v.y)) for v in vectors]
+
+
+def polygon(surface, color, vertices):
+    pygame.draw.polygon(surface, color, points(vertices))
+
+
+class Street:
+    def __init__(self, track: Track, quality: int):
+        self.track = track
+        self.quality = quality
+        corners = [project(Vector2(x, y)) for x in (-350, 2050) for y in (-350, 1850)]
+        low = Vector2(min(p.x for p in corners), min(p.y for p in corners))
+        high = Vector2(max(p.x for p in corners), max(p.y for p in corners))
+        self.offset = -low + Vector2(0, 120)
+        size = (math.ceil(high.x - low.x), math.ceil(high.y - low.y + 240))
+        self.surface = pygame.Surface(size).convert()
+        self.surface.fill(d.GROUND)
+        self._ground()
+        self._road()
+        self._city()
+
+    def point(self, p: Vector2) -> Vector2:
+        return project(p) + self.offset
+
+    def _ground(self):
+        for x in range(-350, 2051, 80):
+            pygame.draw.line(
+                self.surface,
+                (76, 77, 70),
+                self.point(Vector2(x, -350)),
+                self.point(Vector2(x, 1850)),
+            )
+        for y in range(-350, 1851, 80):
+            pygame.draw.line(
+                self.surface,
+                (76, 77, 70),
+                self.point(Vector2(-350, y)),
+                self.point(Vector2(2050, y)),
+            )
+
+    def _strip(self, half_width: float, color):
+        path = self.track.path
+        left, right = [], []
+        for i, p in enumerate(path):
+            tangent = (path[(i + 1) % len(path)] - path[i - 1]).normalize()
+            normal = Vector2(-tangent.y, tangent.x) * half_width
+            left.append(self.point(p + normal))
+            right.append(self.point(p - normal))
+        for i in range(len(path)):
+            j = (i + 1) % len(path)
+            polygon(self.surface, color, (left[i], left[j], right[j], right[i]))
+
+    def _road(self):
+        width = self.track.width / 2
+        self._strip(width + 19, (43, 45, 43))
+        self._strip(width + 13, (132, 124, 106))
+        self._strip(width + 5, (211, 183, 136))
+        self._strip(width, d.ASPHALT)
+        path = self.track.path
+        travelled = 0.0
+        for i, a in enumerate(path):
+            b = path[(i + 1) % len(path)]
+            delta = b - a
+            length = delta.length()
+            if not length:
+                continue
+            tangent = delta / length
+            normal = Vector2(-tangent.y, tangent.x)
+            # Sample continuous distance so markings retain their spacing at joints.
+            start = math.ceil(travelled / 35) * 35
+            while start < travelled + length:
+                p = a + tangent * (start - travelled)
+                if int(start / 35) % 2 == 0:
+                    pygame.draw.line(
+                        self.surface,
+                        (153, 149, 133),
+                        self.point(p),
+                        self.point(p + tangent * 16),
+                        2,
+                    )
+                for side in (-1, 1):
+                    edge = p + normal * (width + 8) * side
+                    if int(start / 35) % 2 == 0:
+                        pygame.draw.line(
+                            self.surface,
+                            d.ORANGE,
+                            self.point(edge - normal * 4),
+                            self.point(edge + normal * 4),
+                            3,
+                        )
+                start += 35
+            travelled += length
+        if self.quality:
+            rng = random.Random(self.track.seed + 1)
+            for i in range(len(path)):
+                a, b = path[i], path[(i + 1) % len(path)]
+                delta = b - a
+                if not delta.length_squared():
+                    continue
+                tangent = delta.normalize()
+                normal = Vector2(-tangent.y, tangent.x)
+                for _ in range(round(delta.length() / 8)):
+                    spot = a.lerp(b, rng.random()) + normal * rng.uniform(-width + 8, width - 8)
+                    shade = rng.choice(((61, 65, 65), (47, 52, 54), (66, 68, 66)))
+                    pygame.draw.line(
+                        self.surface,
+                        shade,
+                        self.point(spot),
+                        self.point(spot + tangent * rng.uniform(1, 4)),
+                    )
+        p = path[0]
+        tangent = (path[1] - p).normalize()
+        normal = Vector2(-tangent.y, tangent.x)
+        for row in range(3):
+            for col in range(12):
+                if (row + col) % 2 == 0:
+                    a = p + normal * (-width + col * self.track.width / 12) + tangent * (row * 7)
+                    b = a + normal * (self.track.width / 12)
+                    polygon(
+                        self.surface,
+                        d.WHITE,
+                        (
+                            self.point(a),
+                            self.point(b),
+                            self.point(b + tangent * 7),
+                            self.point(a + tangent * 7),
+                        ),
+                    )
+
+    def _city(self):
+        rng = random.Random(self.track.seed)
+        buildings = []
+        for x in range(-160, 1900, 145):
+            for y in range(-160, 1700, 140):
+                center = Vector2(x + 48, y + 42)
+                _, _, distance = self.track.nearest(center)
+                if distance < self.track.width / 2 + 92 or rng.random() < 0.23:
+                    continue
+                buildings.append(
+                    (
+                        x,
+                        y,
+                        rng.randint(63, 96),
+                        rng.randint(55, 86),
+                        rng.randint(28, 72),
+                        rng.randrange(3),
+                    )
+                )
+        for x, y, w, h, height, style in sorted(buildings, key=lambda v: v[0] + v[1]):
+            self._building(x, y, w, h, height, style)
+
+    def _building(self, x, y, w, h, height, style):
+        base = [
+            self.point(Vector2(a, b)) for a, b in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))
+        ]
+        up = Vector2(0, -height)
+        roof = [p + up for p in base]
+        colors = [
+            ((121, 99, 74), (91, 76, 61), (151, 128, 93)),
+            ((85, 106, 99), (63, 82, 77), (114, 132, 116)),
+            ((122, 89, 70), (93, 67, 55), (151, 111, 82)),
+        ]
+        front, side, top = colors[style]
+        polygon(self.surface, (53, 53, 48), [p + Vector2(14, 12) for p in base])
+        polygon(self.surface, front, (base[1], base[2], roof[2], roof[1]))
+        polygon(self.surface, side, (base[2], base[3], roof[3], roof[2]))
+        polygon(self.surface, top, roof)
+        pygame.draw.lines(self.surface, (63, 58, 49), True, points(roof), 2)
+        if self.quality:
+            for i in range(1, 5):
+                t = i / 5
+                a = base[2].lerp(base[3], t) + up * 0.25
+                b = a + (base[3] - base[2]) * 0.10
+                polygon(self.surface, (46, 57, 55), (a, b, b + up * 0.42, a + up * 0.42))
+            for i in range(5):
+                a = base[1].lerp(base[2], i / 5) + up * 0.52
+                b = base[1].lerp(base[2], (i + 1) / 5) + up * 0.52
+                lip = Vector2(4, 5)
+                polygon(
+                    self.surface,
+                    (198, 146, 85) if i % 2 else (99, 119, 98),
+                    (a, b, b + lip, a + lip),
+                )
+            # Recessed shop arches and striped market awnings.
+            edge = base[1]
+            span = base[2] - base[1]
+            for i in range(3):
+                a = edge + span * (0.09 + i * 0.29)
+                b = a + span * 0.19
+                rise = up * 0.38
+                polygon(
+                    self.surface,
+                    (42, 49, 46),
+                    (
+                        a,
+                        b,
+                        b + rise * 0.74,
+                        a.lerp(b, 0.70) + rise,
+                        a.lerp(b, 0.30) + rise,
+                        a + rise * 0.74,
+                    ),
+                )
+            for i in range(8):
+                a = edge + span * (i / 8) + up * 0.62
+                b = edge + span * ((i + 1) / 8) + up * 0.62
+                lip = Vector2(5, 6)
+                polygon(
+                    self.surface,
+                    (201, 151, 91) if i % 2 else (111, 131, 106),
+                    (a, b, b + lip, a + lip),
+                )
+            inset = [roof[0].lerp(p, 0.70) + Vector2(0, 2) for p in roof]
+            pygame.draw.lines(self.surface, (105, 95, 77), True, points(inset), 2)
+
+
+def draw_car(surface, center: Vector2, heading: float, scale: float = 1.0):
+    """Draw an original low-poly coupe in projected coordinates."""
+    f = Vector2(math.cos(heading), math.sin(heading))
+    side = Vector2(-f.y, f.x)
+
+    def v(x, y, z=0):
+        return center + project((f * x + side * y) * scale) + Vector2(0, -z * scale)
+
+    def shape(color, coords):
+        polygon(surface, color, [v(*p) for p in coords])
+
+    shape((27, 29, 28), [(-23, -13), (23, -13), (25, 13), (-23, 13)])
+    for x in (-14, 13):
+        for y in (-11, 11):
+            shape(
+                (22, 24, 25),
+                [(x - 5, y - 2, 0), (x + 5, y - 2, 0), (x + 5, y - 2, 7), (x - 5, y - 2, 7)],
+            )
+            shape(
+                (22, 24, 25),
+                [(x - 5, y + 2, 0), (x + 5, y + 2, 0), (x + 5, y + 2, 7), (x - 5, y + 2, 7)],
+            )
+            shape(
+                (116, 119, 112),
+                [
+                    (x - 2, y + 2.2, 2),
+                    (x + 2, y + 2.2, 2),
+                    (x + 2, y + 2.2, 5),
+                    (x - 2, y + 2.2, 5),
+                ],
+            )
+    shape((151, 56, 28), [(-22, -10, 4), (22, -10, 4), (20, -10, 10), (-20, -10, 10)])
+    shape((174, 64, 28), [(-22, 10, 4), (22, 10, 4), (20, 10, 10), (-20, 10, 10)])
+    shape((193, 76, 30), [(22, -10, 4), (22, 10, 4), (20, 10, 10), (20, -10, 10)])
+    shape((241, 105, 40), [(-20, -10, 10), (20, -10, 10), (20, 10, 10), (-20, 10, 10)])
+    shape((196, 75, 30), [(-13, -8, 10), (3, -8, 10), (0, -7, 17), (-10, -7, 17)])
+    shape((205, 82, 31), [(-13, 8, 10), (3, 8, 10), (0, 7, 17), (-10, 7, 17)])
+    shape((48, 67, 70), [(3, -8, 10), (3, 8, 10), (0, 7, 17), (0, -7, 17)])
+    shape((250, 128, 54), [(-10, -7, 17), (0, -7, 17), (0, 7, 17), (-10, 7, 17)])
+    shape((65, 82, 81), [(-10, 8, 11), (2, 8, 11), (0, 7, 16), (-10, 7, 16)])
+    shape((249, 207, 140), [(20, -8, 7), (20, -3, 7), (20, -3, 9), (20, -8, 9)])
+    shape((249, 207, 140), [(20, 3, 7), (20, 8, 7), (20, 8, 9), (20, 3, 9)])
+    shape((56, 51, 44), [(-22, -10, 12), (-19, -10, 12), (-19, 10, 12), (-22, 10, 12)])
+    near = 1 if project(side).y >= 0 else -1
+    for axle in (-14, 13):
+        for radius, color in ((1.0, (24, 27, 27)), (0.52, (137, 142, 132))):
+            rim = []
+            for i in range(16):
+                angle = math.tau * i / 16
+                rim.append(
+                    v(
+                        axle + math.cos(angle) * 5 * radius,
+                        near * 10.4,
+                        4 + math.sin(angle) * 5 * radius,
+                    )
+                )
+            polygon(surface, color, rim)
+
+
+class Camera:
+    def __init__(self, street: Street, car: Car):
+        self.street = street
+        self.center = street.point(car.position)
+
+    def follow(self, car: Car, dt: float):
+        target = self.street.point(car.position)
+        self.center = self.center.lerp(target, 1 - math.exp(-7 * dt))
+
+    def render(self, target: pygame.Surface, car: Car):
+        # The source rectangle is clipped by SDL without scaling the world each frame.
+        x, y = round(self.center.x - 640), round(self.center.y - 420)
+        target.fill(d.GROUND)
+        target.blit(self.street.surface, (-x, -y))
+        draw_car(target, self.street.point(car.position) - Vector2(x, y), car.heading, 1.35)
