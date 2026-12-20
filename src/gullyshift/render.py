@@ -147,7 +147,36 @@ class Street:
                         ),
                     )
 
+        for center, tangent in self.track.grid_slots():
+            side = Vector2(-tangent.y, tangent.x)
+            for sign in (-1, 1):
+                edge = center + side * 13 * sign
+                a, b = edge - tangent * 20, edge + tangent * 20
+                pygame.draw.line(self.surface, (175, 167, 145), self.point(a), self.point(b), 2)
+                pygame.draw.line(
+                    self.surface, (175, 167, 145), self.point(a), self.point(a - side * 6 * sign), 2
+                )
+
     def _city(self):
+        if self.track.scenery is not None:
+            from gullyshift.studio_art import image_sprite, scenery_faces
+
+            self.buildings = []
+            self.studio_images = []
+            for item in sorted(self.track.scenery, key=lambda obj: obj["x"] + obj["y"]):
+                pos = Vector2(item["x"], item["y"])
+                if item["kind"] == "image":
+                    sprite = image_sprite(item)
+                    self.studio_images.append((pos, sprite))
+                    self.surface.blit(sprite, sprite.get_rect(midbottom=self.point(pos)))
+                else:
+                    for color, vertices in scenery_faces(item):
+                        polygon(
+                            self.surface,
+                            color,
+                            [self.point(p) - Vector2(0, z) for p, z in vertices],
+                        )
+            return
         rng = random.Random(self.track.seed)
         buildings = []
         for x in range(-160, 1900, 145):

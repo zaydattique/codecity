@@ -102,6 +102,26 @@ class Car:
                 self.impact = outward
                 self.velocity -= normal * outward * 1.35
             self.velocity *= 0.78
+        for item in track.scenery or ():
+            dimensions = {"barrier": (32, 5), "wall": (38, 7), "market": (32, 25), "lamp": (3, 3)}
+            if item["kind"] not in dimensions:
+                continue
+            half_width, half_depth = dimensions[item["kind"]]
+            center = Vector2(item["x"], item["y"])
+            axis = Vector2(1, 0).rotate(90 * item["rotation"])
+            normal = Vector2(-axis.y, axis.x)
+            relative = self.position - center
+            closest = center + axis * max(-half_width, min(half_width, relative.dot(axis)))
+            closest += normal * max(-half_depth, min(half_depth, relative.dot(normal)))
+            delta = self.position - closest
+            if delta.length_squared() < 12**2:
+                outward = delta.normalize() if delta.length_squared() else normal
+                self.position = closest + outward * 12
+                speed_out = self.velocity.dot(outward)
+                if speed_out < 0:
+                    self.impact = max(self.impact, -speed_out)
+                    self.velocity -= outward * speed_out * 1.35
+                    self.velocity *= 0.78
         self.sliding = abs(lateral) > 22 and self.velocity.length() > 55
         if self.boosting:
             self.nitro = max(0, self.nitro - 32 * dt)

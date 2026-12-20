@@ -4,9 +4,9 @@ An offline urban arcade racer set on fictional streets inspired by Lahore. The g
 
 ## Current build
 
-Phase 3 includes three tracks and three playable modes. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
+Phase 4 adds Track Studio for creating, testing and sharing local circuits. Phase 3 includes three tracks and three playable modes. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
 
-The garage includes three fictional cars, paint, wheels, decals and persistent performance upgrades. Circuit finishes earn credits. The driving system includes reverse, nitro, checkpoints, drift combos, countdown, pause, restart and three camera views. Track Studio and local multiplayer remain planned.
+The garage includes three fictional cars, paint, wheels, decals and persistent performance upgrades. Circuit finishes earn credits. The driving system includes reverse, nitro, checkpoints, drift combos, countdown, pause, restart and three camera views. Local multiplayer remains planned.
 
 ## Install
 
@@ -61,6 +61,23 @@ Open Garage from the main menu. Select a car, then choose Customize, Equip car o
 Finishing a circuit awards 250 CR plus a drift bonus of up to 150 CR. Badal R requires one finish and 350 CR. Safar GT requires three finishes and 800 CR. Engine, handling and brake upgrades have three levels. Paint, wheels and decals are free.
 
 If a garage save is invalid, open Garage and choose Recover garage. Confirm the action to preserve the invalid file as a backup and create a fresh profile.
+
+## Track Studio
+
+Open Track Studio from the main menu. Use the right-hand tools and click the grid.
+
+1. Select Road or Curve and place points in driving order. The first point is the start. The route closes automatically.
+2. Use Start to move the start and finish line and its starting grid. Use Checkpoint to mark at least two other road points.
+3. For a crossing, place Junction at both visits to the same grid point. Crossings without a shared junction fail validation.
+4. Place barriers, markets, walls and lamps. Image places a local PNG at the clicked position. Enter its file path when prompted.
+5. Move selects an object and then places it at the destination. Delete removes an object. Press R to rotate scenery before placement or while it is selected with Move.
+6. Validate checks the route. Test Drive starts a real time trial without saving a record or awarding credits. Pause and select Track Studio to return.
+
+Use the mouse wheel to zoom, middle drag or arrow keys to pan, and Home to fit the grid. F1 opens controls. Ctrl+Z and Ctrl+Y undo and redo. Ctrl+S saves and Ctrl+O opens the track list. F5 starts a test drive. Click the track name to rename it or Width to change road width.
+
+Save writes a validated track to the local GullyShift/tracks directory. Saved tracks appear in Play and Records. Load offers New track and saved tracks. Import reads a JSON file into the editor with a new ID. Export writes a portable JSON file including images. Enter full paths for import, export and images. Replacing unsaved edits requires confirmation.
+
+Images must be non-interlaced 8-bit grayscale, RGB or RGBA PNGs up to 256 x 256 and 256 KB each. A track can contain up to 2 MB of images. Imported images are displayed as scenery and do not have collision. Barriers, walls, markets and lamps have collision.
 
 ## Checks
 

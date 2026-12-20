@@ -111,3 +111,44 @@ Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. 
 | 960 x 540 | Low | Close | 110.54 | 8.721 | 10.788 |
 
 Repeat with `python scripts/benchmark.py --headless --frames 300`.
+
+
+## 2026-12-21: Phase 4
+
+- Added a grid-based Track Studio with road points, curves, junctions, start and finish lines, checkpoints and a starting grid.
+- Added barriers, markets, walls, lamps and validated local PNG scenery. Physical scenery collides with cars.
+- Added move, delete, rotation, undo, redo, zoom, pan, validation, save, load, import, export and immediate test driving.
+- Saved tracks appear in Play and Records. Test drives do not award credits or save records.
+- Passed 64 tests and Ruff lint and formatting on Linux. Tests include driving a created circuit to completion, image rendering in all cameras, file validation and editor navigation.
+- Built and installed a fresh wheel and launched with SDL dummy video and audio. Reviewed actual editor renders at 1280 x 720 and 960 x 540 and custom driving in isometric and chase views. Native Windows interaction and executable packaging remain unverified.
+
+### Phase 4 benchmark
+
+Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. SDL dummy video and audio, 60 warmup frames and 300 uncapped update/draw frames per setting. No vsync requested. The circuit benchmark includes three rivals and four traffic cars. These measurements do not establish Windows laptop performance.
+
+| Resolution | Quality | Camera | FPS | Median ms | p95 ms |
+| --- | --- | --- | ---: | ---: | ---: |
+| 1280 x 720 | High | Isometric | 217.81 | 4.476 | 5.289 |
+| 1280 x 720 | High | Chase | 92.94 | 10.458 | 13.866 |
+| 1280 x 720 | High | Close | 106.33 | 9.125 | 11.190 |
+| 960 x 540 | High | Isometric | 167.46 | 5.639 | 7.074 |
+| 960 x 540 | High | Chase | 89.61 | 10.765 | 13.478 |
+| 960 x 540 | High | Close | 95.29 | 10.110 | 12.462 |
+| 1280 x 720 | Low | Isometric | 194.60 | 4.934 | 6.645 |
+| 1280 x 720 | Low | Chase | 129.76 | 7.571 | 8.784 |
+| 1280 x 720 | Low | Close | 139.08 | 7.049 | 8.095 |
+| 960 x 540 | Low | Isometric | 181.96 | 5.378 | 6.573 |
+| 960 x 540 | Low | Chase | 111.96 | 8.583 | 10.992 |
+| 960 x 540 | Low | Close | 115.13 | 8.429 | 10.308 |
+
+
+The Studio benchmark uses high quality, 26 markets and a route-following test driver, with the same warmup and frame counts.
+
+| Resolution | Screen | FPS | Median ms | p95 ms |
+| --- | --- | ---: | ---: | ---: |
+| 1280 x 720 | Studio | 522.00 | 1.775 | 3.339 |
+| 1280 x 720 | Test Drive | 683.19 | 1.391 | 1.817 |
+| 960 x 540 | Studio | 410.43 | 2.377 | 2.748 |
+| 960 x 540 | Test Drive | 397.28 | 2.349 | 3.389 |
+
+Repeat with `python scripts/benchmark.py --headless --frames 300` and `python scripts/benchmark_studio.py --headless --frames 300`.

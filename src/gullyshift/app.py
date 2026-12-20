@@ -23,7 +23,9 @@ from gullyshift.records import load_events, save_event
 from gullyshift.render import Camera, Street
 from gullyshift.resources import load_font
 from gullyshift.session import MODE_IDS, MODES, Session
-from gullyshift.track import load_tracks
+from gullyshift.studio_data import compile_track, saved_tracks, track_directory
+from gullyshift.studio_ui import Studio
+from gullyshift.track import Track, load_tracks
 
 
 class Game:
@@ -35,7 +37,12 @@ class Game:
         self.canvas = pygame.Surface(d.SIZE).convert()
         self.fonts = {size: load_font(size) for size in (18, 22, 26, 32, 42, 64, 78)}
         self.audio = Audio(settings.volume)
-        self.tracks = load_tracks()
+        self.builtin_tracks = load_tracks()
+        self.track_directory = track_directory(path)
+        self.tracks = self.builtin_tracks
+        self.studio = None
+        self.test_track = None
+        self.refresh_tracks()
         self.track = self.tracks[0]
         self.event_mode = 0
         self.event_track = 0
@@ -76,6 +83,12 @@ class Game:
         self.title_art = pygame.Surface((530, 250), pygame.SRCALPHA)
         coupe_art(self.title_art, (0, 0))
 
+    def refresh_tracks(self):
+        docs, self.track_errors = saved_tracks(self.track_directory)
+        self.tracks = self.builtin_tracks + tuple(compile_track(doc) for doc in docs)
+        if hasattr(self, "event_track") and self.event_track >= len(self.tracks):
+            self.event_track = 0
+
     def _hero_scene(self):
         # A cropped view of the actual street, composed for the title screen.
         center = self.street.point(Vector2(750, 690))
@@ -98,12 +111,14 @@ class Game:
         self.label("GULLYSHIFT", 78, d.WHITE, (45, 75))
         self.label("DRIFT LEAGUE", 32, d.ORANGE, (49, 159))
         pygame.draw.line(c, d.LINE, (48, 221), (394, 221), 2)
-        for i, title in enumerate(("Play", "Garage", "Settings", "Records", "Quit")):
-            y = 244 + i * 62
+        for i, title in enumerate(
+            ("Play", "Garage", "Settings", "Records", "Track Studio", "Quit")
+        ):
+            y = 244 + i * 52
             if i == self.selected:
-                pygame.draw.rect(c, d.PANEL, (40, y, 360, 52))
-                pygame.draw.rect(c, d.ORANGE, (40, y, 5, 52))
-                pygame.draw.polygon(c, d.ORANGE, [(365, y + 18), (375, y + 26), (365, y + 34)])
+                pygame.draw.rect(c, d.PANEL, (40, y, 360, 46))
+                pygame.draw.rect(c, d.ORANGE, (40, y, 5, 46))
+                pygame.draw.polygon(c, d.ORANGE, [(365, y + 15), (375, y + 23), (365, y + 31)])
             self.label(title, 42, d.WHITE if i == self.selected else d.MUTED, (60, y + 4))
         pygame.draw.line(c, d.LINE, (48, 566), (394, 566), 2)
         self.label("ENTER  Select", 22, d.MUTED, (48, 588))
@@ -220,7 +235,9 @@ class Game:
             pygame.draw.rect(c, d.CHARCOAL, (420, 208, 440, 300))
             pygame.draw.rect(c, d.ORANGE, (420, 208, 5, 300))
             self.label("Paused", 64, d.WHITE, (460, 226))
-            for i, text in enumerate(("Resume", "Restart", "Main menu")):
+            for i, text in enumerate(
+                ("Resume", "Restart", "Track Studio" if self.test_track else "Main menu")
+            ):
                 color = d.ORANGE if i == self.selected else d.MUTED
                 self.label(text, 32, color, (460, 312 + i * 52))
             self.label("Enter  Select", 18, d.MUTED, (460, 478))
@@ -228,7 +245,12 @@ class Game:
     def results(self):
         c = self.canvas
         c.fill(d.CHARCOAL)
-        self.label(MODES[self.event_mode] + " Complete", 64, d.WHITE, (64, 45))
+        self.label(
+            "Test Drive Complete" if self.test_track else MODES[self.event_mode] + " Complete",
+            64,
+            d.WHITE,
+            (64, 45),
+        )
         if self.reward:
             self.label(f"+{self.reward} CR", 42, d.ORANGE, (1208, 61), "topright")
         pygame.draw.line(c, d.ORANGE, (64, 136), (1208, 136), 3)
@@ -259,7 +281,7 @@ class Game:
                 (1180, 363),
                 "topright",
             )
-        for i, text in enumerate(("Restart", "Main menu")):
+        for i, text in enumerate(("Restart", "Track Studio" if self.test_track else "Main menu")):
             self.label(text, 32, d.ORANGE if i == self.selected else d.MUTED, (80, 435 + i * 53))
         self.label("Enter  Select", 22, d.MUTED, (80, 550))
         if self.result_message:
@@ -270,6 +292,8 @@ class Game:
             self.menu()
         elif self.screen == "settings":
             self.settings_screen()
+        elif self.screen == "studio":
+            self.studio.draw(self.canvas, self.label)
         elif self.screen == "garage":
             self.garage.draw(self.canvas, self.label)
         elif self.screen in ("events", "records"):
@@ -298,13 +322,16 @@ class Game:
         return Car.at_start(self.track, build.tune(spec), build.appearance(spec))
 
     def start(self):
-        if self.track is not self.tracks[self.event_track]:
-            self.track = self.tracks[self.event_track]
+        target = self.test_track or self.tracks[self.event_track]
+        if self.track is not target:
+            self.track = target
             self.street = Street(self.track, self.settings.quality)
             self.hero = self._hero_scene()
         self.car = self.make_car()
         self.camera = Camera(self.street, self.car)
-        self.session = Session(self.track, self.car, MODE_IDS[self.event_mode])
+        self.session = Session(
+            self.track, self.car, "time_trial" if self.test_track else MODE_IDS[self.event_mode]
+        )
         self.race = self.session.race
         self.effects = Effects(self.settings.quality)
         self.rear = False
@@ -333,22 +360,48 @@ class Game:
                     self.tracks, self.event_mode, self.event_track, records=True
                 )
                 self.screen = "records"
+            elif self.selected == 4:
+                self.studio = Studio(self.track_directory)
+                self.screen = "studio"
             else:
                 self.running = False
         elif self.screen == "results":
             if self.selected == 0:
                 self.start()
             else:
-                self.screen, self.selected = "menu", 0
+                self.return_from_drive()
         elif self.screen == "pause":
             if self.selected == 0:
                 self.screen = "drive"
             elif self.selected == 1:
                 self.start()
             else:
-                self.screen, self.selected = "menu", 0
+                self.return_from_drive()
+
+    def return_from_drive(self):
+        if self.test_track:
+            self.test_track = None
+            self.screen = "studio"
+        else:
+            self.screen, self.selected = "menu", 0
+
+    def leave_studio(self):
+        self.refresh_tracks()
+        self.test_track = None
+        self.track = self.tracks[0]
+        self.street = Street(self.track, self.settings.quality)
+        self.hero = self._hero_scene()
+        self.screen, self.selected = "menu", 4
+
+    def studio_result(self, result):
+        if result == "exit":
+            self.leave_studio()
+        elif isinstance(result, Track):
+            self.test_track = result
+            self.start()
 
     def begin_event(self):
+        self.test_track = None
         self.event_mode = self.event_screen.mode
         self.event_track = self.event_screen.track
         self.audio.select()
@@ -383,6 +436,22 @@ class Game:
         self.audio.select()
 
     def event(self, event):
+        if self.screen == "studio" and event.type != pygame.QUIT:
+            if event.type in (pygame.KEYDOWN, pygame.TEXTINPUT):
+                self.studio_result(self.studio.key(event))
+            elif event.type in (
+                pygame.MOUSEBUTTONDOWN,
+                pygame.MOUSEBUTTONUP,
+                pygame.MOUSEMOTION,
+                pygame.MOUSEWHEEL,
+            ) and hasattr(self, "viewport"):
+                pos = getattr(event, "pos", pygame.mouse.get_pos())
+                logical = (
+                    (pos[0] - self.viewport.x) * 1280 / self.viewport.width,
+                    (pos[1] - self.viewport.y) * 720 / self.viewport.height,
+                )
+                self.studio_result(self.studio.mouse(event, logical))
+            return
         if event.type == pygame.QUIT:
             self.running = False
         elif event.type == pygame.KEYDOWN:
@@ -400,7 +469,7 @@ class Game:
                 else:
                     self.running = False
             elif self.screen in ("menu", "pause", "results"):
-                count = {"results": 2, "menu": 5, "pause": 3}[self.screen]
+                count = {"results": 2, "menu": 6, "pause": 3}[self.screen]
                 if key in (pygame.K_UP, pygame.K_w):
                     self.selected = (self.selected - 1) % count
                 elif key in (pygame.K_DOWN, pygame.K_s):
@@ -464,8 +533,8 @@ class Game:
                         self.selected = min(1, int((y - 435) // 53))
                         self.activate()
                     if self.screen == "menu" and 40 <= x <= 400:
-                        for i in range(5):
-                            if 244 + i * 62 <= y <= 296 + i * 62:
+                        for i in range(6):
+                            if 244 + i * 52 <= y <= 290 + i * 52:
                                 self.selected = i
                                 self.activate()
                                 break
@@ -490,6 +559,8 @@ class Game:
             self.camera.follow(self.car, STEP)
             if self.race.finished:
                 self.screen, self.selected = "results", 0
+                if self.test_track:
+                    break
                 try:
                     self.record_values = save_event(
                         self.events_path,

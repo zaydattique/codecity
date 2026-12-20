@@ -18,3 +18,5 @@ records.json
 garage.invalid-*.json
 
 events.json
+
+/tracks/

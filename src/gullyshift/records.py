@@ -47,6 +47,7 @@ def save_result(path: Path, race) -> dict:
 
 def load_events(path: Path, legacy_path: Path | None = None) -> dict:
     from gullyshift.session import MODE_IDS
+    from gullyshift.studio_data import valid_id
     from gullyshift.track import TRACK_IDS
 
     if not path.exists():
@@ -59,14 +60,19 @@ def load_events(path: Path, legacy_path: Path | None = None) -> dict:
             }
         }
     try:
-        if path.stat().st_size > 16384:
+        if path.stat().st_size > 262144:
             raise ValueError("Events file is too large")
         obj = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(obj, dict):
             raise ValueError("Invalid events")
-        allowed = {f"{track}/{mode}" for track in TRACK_IDS for mode in MODE_IDS}
-        if set(obj) - allowed:
-            raise ValueError("Invalid event key")
+        for key in obj:
+            parts = key.split("/")
+            if (
+                len(parts) != 2
+                or parts[1] not in MODE_IDS
+                or (parts[0] not in TRACK_IDS and not valid_id(parts[0]))
+            ):
+                raise ValueError("Invalid event key")
         for entry in obj.values():
             if not isinstance(entry, dict) or set(entry) - {
                 "best_time",
@@ -91,9 +97,14 @@ def load_events(path: Path, legacy_path: Path | None = None) -> dict:
 
 def save_event(path: Path, legacy_path: Path, track_id: str, mode: str, race, rank: int) -> dict:
     from gullyshift.session import MODE_IDS
+    from gullyshift.studio_data import valid_id
     from gullyshift.track import TRACK_IDS
 
-    if track_id not in TRACK_IDS or mode not in MODE_IDS or not 1 <= rank <= 4:
+    if (
+        (track_id not in TRACK_IDS and not valid_id(track_id))
+        or mode not in MODE_IDS
+        or not 1 <= rank <= 4
+    ):
         raise ValueError("Invalid event")
     entries = load_events(path, legacy_path)
     entry = entries.setdefault(f"{track_id}/{mode}", {})

@@ -28,6 +28,8 @@ class Track:
     id: str = "canal_ring"
     distances: list[float] = field(init=False)
     length: float = field(init=False)
+    gate_indices: list[int] | None = None
+    scenery: list[dict] | None = None
 
     def __post_init__(self):
         self.distances = [0.0]
@@ -46,7 +48,13 @@ class Track:
         delta = b - a
         return a + delta * ((distance - self.distances[i]) / delta.length()), delta.normalize()
 
-    def progress(self, pos: Vector2) -> float:
+    def grid_slots(self):
+        for distance, lane in ((-45, -25), (-77, 25), (-109, -25)):
+            pos, tangent = self.sample(distance)
+            side = Vector2(-tangent.y, tangent.x)
+            yield pos + side * lane, tangent
+
+    def progress(self, pos: Vector2, near: float | None = None, window: float = 140) -> float:
         best, along = math.inf, 0.0
         for i, a in enumerate(self.path):
             delta = self.path[(i + 1) % len(self.path)] - a
@@ -54,10 +62,15 @@ class Track:
             if not length_sq:
                 continue
             t = max(0, min(1, (pos - a).dot(delta) / length_sq))
+            candidate = self.distances[i] + math.sqrt(length_sq) * t
+            if near is not None:
+                offset = (candidate - near + self.length / 2) % self.length - self.length / 2
+                if abs(offset) > window:
+                    continue
             distance = pos.distance_squared_to(a + delta * t)
             if distance < best:
-                best, along = distance, self.distances[i] + math.sqrt(length_sq) * t
-        return along
+                best, along = distance, candidate
+        return self.progress(pos) if best == math.inf and near is not None else along
 
     def nearest(self, pos: Vector2) -> tuple[Vector2, Vector2, float]:
         best_dist = math.inf
@@ -106,6 +119,13 @@ class Gate:
 
 
 def make_gates(track: Track, count: int = 8) -> list[Gate]:
+    if track.gate_indices:
+        gates = []
+        for i in track.gate_indices:
+            center = track.path[i]
+            direction = (track.path[(i + 1) % len(track.path)] - track.path[i - 1]).normalize()
+            gates.append(Gate(center, direction, track.width / 2 - 12))
+        return gates
     lengths = [
         (track.path[(i + 1) % len(track.path)] - p).length() for i, p in enumerate(track.path)
     ]
