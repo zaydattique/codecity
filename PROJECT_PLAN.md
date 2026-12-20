@@ -8,9 +8,9 @@ Acceptance requires a clean install, working input and settings persistence, tes
 
 ## Phase 1: Driving
 
-Build a complete circuit flow with countdown, checkpoints, laps, drift scoring, combos, nitro and richer collisions. Extend the Phase 0 simulation and track geometry.
+Build a complete circuit flow with countdown, checkpoints, laps, drift scoring, combos, nitro and richer collisions. Add reverse, isometric and perspective cameras, rear view and local records.
 
-Acceptance requires valid lap order, restart and finish flows, deterministic physics tests and a playable circuit.
+Acceptance requires valid lap order, restart and finish flows, deterministic physics tests, working camera controls and a playable circuit.
 
 ## Phase 2: Garage
 

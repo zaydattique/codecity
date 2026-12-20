@@ -1,0 +1,279 @@
+"""Near-plane clipped, heading-aligned street views."""
+
+import math
+import random
+
+import pygame
+from pygame import Vector2
+
+from gullyshift import design as d
+
+
+class Perspective:
+    def __init__(self, street):
+        self.street = street
+        path = street.track.path
+        self.edges = []
+        for i, p in enumerate(path):
+            tangent = (path[(i + 1) % len(path)] - path[i - 1]).normalize()
+            self.edges.append((p, Vector2(-tangent.y, tangent.x)))
+        self.markings = []
+        self.lamps = []
+        distance = 0.0
+        for i, a in enumerate(path):
+            b = path[(i + 1) % len(path)]
+            length = (b - a).length()
+            if not length:
+                continue
+            tangent = (b - a).normalize()
+            side = Vector2(-tangent.y, tangent.x)
+            for spacing, items in ((35, self.markings), (180, self.lamps)):
+                mark = math.ceil(distance / spacing) * spacing
+                while mark < distance + length:
+                    pos = a + tangent * (mark - distance)
+                    items.append((pos, tangent, side))
+                    mark += spacing
+            distance += length
+        self.skyline = pygame.Surface((1280, 100), pygame.SRCALPHA)
+        rng = random.Random(street.track.seed)
+        x = 0
+        while x < 1280:
+            width = rng.randint(18, 48)
+            tall = rng.randint(12, 42)
+            pygame.draw.rect(self.skyline, (74, 88, 85), (x, 100 - tall, width, tall))
+            x += width + rng.randint(1, 5)
+        for x in (165, 615, 1020):
+            color = (64, 80, 77)
+            pygame.draw.rect(self.skyline, color, (x, 62, 74, 38))
+            dome = [
+                (x, 64),
+                (x + 7, 49),
+                (x + 20, 40),
+                (x + 34, 35),
+                (x + 37, 29),
+                (x + 40, 35),
+                (x + 54, 40),
+                (x + 67, 49),
+                (x + 74, 64),
+            ]
+            pygame.draw.polygon(self.skyline, color, dome)
+            for tower in (x - 10, x + 78):
+                pygame.draw.rect(self.skyline, color, (tower, 40, 6, 60))
+                pygame.draw.polygon(
+                    self.skyline, color, [(tower - 2, 40), (tower + 3, 29), (tower + 8, 40)]
+                )
+
+    def render(self, target, car, heading, mode, rear, gate, effects=None):
+        forward = Vector2(math.cos(heading), math.sin(heading))
+        if rear:
+            forward = -forward
+            origin = car.position + Vector2(math.cos(heading), math.sin(heading)) * 20
+            height, horizon = 65, 240
+        else:
+            distance, height, horizon = (100, 55, 220) if mode == 2 else (190, 95, 240)
+            origin = car.position - forward * distance
+        right = Vector2(-forward.y, forward.x)
+        focal, near = 680, 12
+        target.fill((100, 111, 109))
+        pan = round((heading % math.tau) / math.tau * 1280) % 1280
+        target.blit(self.skyline, (-pan, horizon - 100))
+        target.blit(self.skyline, (1280 - pan, horizon - 100))
+        pygame.draw.rect(target, d.GROUND, (0, horizon, 1280, 720 - horizon))
+
+        def camera_point(p, z):
+            rel = p - origin
+            return (rel.dot(right), rel.dot(forward), z)
+
+        def polygon(color, vertices):
+            # Clip in camera space before projection to avoid near-plane explosions.
+            clipped = []
+            for a, b in zip(vertices, vertices[1:] + vertices[:1], strict=True):
+                if a[1] >= near:
+                    clipped.append(a)
+                if (a[1] >= near) != (b[1] >= near):
+                    t = (near - a[1]) / (b[1] - a[1])
+                    clipped.append(tuple(a[i] + t * (b[i] - a[i]) for i in range(3)))
+            if len(clipped) < 3:
+                return
+            points = [
+                (round(640 + x * focal / depth), round(horizon + (height - z) * focal / depth))
+                for x, depth, z in clipped
+            ]
+            if max(p[0] for p in points) < 0 or min(p[0] for p in points) > 1280:
+                return
+            if max(p[1] for p in points) < 0 or min(p[1] for p in points) > 720:
+                return
+            pygame.draw.polygon(target, color, points)
+
+        def world(color, points, z=0):
+            polygon(color, [camera_point(p, z) for p in points])
+
+        width = self.street.track.width / 2
+        edges = self.edges
+        segments = []
+        for i, (a, side_a) in enumerate(edges):
+            b, side_b = edges[(i + 1) % len(edges)]
+            depth = ((a + b) * 0.5 - origin).dot(forward)
+            if -300 < depth < 2000:
+                segments.append((depth, a, b, side_a, side_b))
+        for _, a, b, sa, sb in sorted(segments, key=lambda s: s[0], reverse=True):
+            for w, color, z in (
+                (width + 15, (132, 124, 106), 0),
+                (width + 5, (211, 183, 136), 0.2),
+                (width, d.ASPHALT, 0.4),
+            ):
+                world(color, [a - sa * w, b - sb * w, b + sb * w, a + sa * w], z)
+        for i, (pos, tangent, side) in enumerate(self.markings):
+            depth = (pos - origin).dot(forward)
+            if not 12 < depth < 1500:
+                continue
+            if i % 2 == 0:
+                world(
+                    (153, 149, 133),
+                    [pos - side, pos + tangent * 16 - side, pos + tangent * 16 + side, pos + side],
+                    0.8,
+                )
+                for sign in (-1, 1):
+                    edge = pos + side * (width + 8) * sign
+                    world(
+                        d.ORANGE,
+                        [
+                            edge - side * 3,
+                            edge + side * 3,
+                            edge + side * 3 + tangent * 5,
+                            edge - side * 3 + tangent * 5,
+                        ],
+                        0.8,
+                    )
+
+        if effects:
+            for pos, angle in effects.marks:
+                end = pos - Vector2(1, 0).rotate_rad(angle) * 6
+                side = Vector2(0, 1).rotate_rad(angle)
+                world((40, 44, 44), [pos - side, end - side, end + side, pos + side], 1)
+
+        buildings = []
+        for item in self.street.buildings:
+            x, y, w, h, tall, style = item
+            center = Vector2(x + w / 2, y + h / 2)
+            depth = (center - origin).dot(forward)
+            if 0 < depth < 1700 and abs((center - origin).dot(right)) < depth * 1.2 + 180:
+                buildings.append((depth, item))
+        colors = [
+            ((121, 99, 74), (151, 128, 93)),
+            ((85, 106, 99), (114, 132, 116)),
+            ((122, 89, 70), (151, 111, 82)),
+        ]
+        for _, (x, y, w, h, tall, style) in sorted(buildings, reverse=True):
+            base = [Vector2(a, b) for a, b in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))]
+            low = [camera_point(p, 0) for p in base]
+            top = [camera_point(p, tall) for p in base]
+            faces = [(sum(low[j][1] for j in (i, (i + 1) % 4)) / 2, i) for i in range(4)]
+            for _, i in sorted(faces, reverse=True):
+                j = (i + 1) % 4
+                polygon(
+                    colors[style][0] if i % 2 else (80, 72, 59), [low[i], low[j], top[j], top[i]]
+                )
+                for k in range(1, 4) if self.street.quality else ():
+                    a = base[i].lerp(base[j], k / 5)
+                    b = base[i].lerp(base[j], (k + 0.55) / 5)
+                    polygon(
+                        (42, 54, 52),
+                        [
+                            camera_point(a, tall * 0.28),
+                            camera_point(b, tall * 0.28),
+                            camera_point(b, tall * 0.63),
+                            camera_point(a, tall * 0.63),
+                        ],
+                    )
+            polygon(colors[style][1], top)
+
+        for pos, tangent, side in self.lamps:
+            depth = (pos - origin).dot(forward)
+            if not 15 < depth < 1000 or abs((pos - origin).dot(right)) > depth * 1.1 + 100:
+                continue
+            for sign in (-1, 1):
+                foot = pos + side * (width + 23) * sign
+                tip = foot - side * 13 * sign
+                polygon(
+                    (49, 55, 53),
+                    [
+                        camera_point(foot - tangent, 0),
+                        camera_point(foot + tangent, 0),
+                        camera_point(foot + tangent, 54),
+                        camera_point(foot - tangent, 54),
+                    ],
+                )
+                polygon(
+                    (221, 178, 112),
+                    [
+                        camera_point(foot, 54),
+                        camera_point(tip, 54),
+                        camera_point(tip, 51),
+                        camera_point(foot, 51),
+                    ],
+                )
+        if gate is not None:
+            side = Vector2(-gate.direction.y, gate.direction.x) * gate.half_width
+            a, b = gate.center - side, gate.center + side
+            world(d.ORANGE, [a, b, b + gate.direction * 3, a + gate.direction * 3], 1)
+            for p in (a, b):
+                polygon(
+                    d.ORANGE,
+                    [
+                        camera_point(p - Vector2(2, 0), 0),
+                        camera_point(p + Vector2(2, 0), 0),
+                        camera_point(p + Vector2(2, 0), 20),
+                        camera_point(p - Vector2(2, 0), 20),
+                    ],
+                )
+
+        if not rear:
+            f = Vector2(math.cos(car.heading), math.sin(car.heading))
+            s = Vector2(-f.y, f.x)
+
+            def vehicle(color, coords):
+                polygon(
+                    color, [camera_point(car.position + f * x + s * y, z) for x, y, z in coords]
+                )
+
+            vehicle((25, 28, 27), [(-24, -13, 0), (24, -13, 0), (24, 13, 0), (-24, 13, 0)])
+            vehicle((135, 50, 24), [(-22, -10, 3), (-22, 10, 3), (-20, 10, 10), (-20, -10, 10)])
+            for side in (-10, 10):
+                vehicle(
+                    (195, 69, 23), [(-22, side, 3), (22, side, 3), (20, side, 10), (-20, side, 10)]
+                )
+            for side in (-10.2, 10.2):
+                for axle in (-14, 13):
+                    for radius, color in ((1, (24, 27, 27)), (0.5, (130, 136, 126))):
+                        coords = [
+                            (
+                                axle + math.cos(i * math.tau / 12) * 5 * radius,
+                                side,
+                                4 + math.sin(i * math.tau / 12) * 5 * radius,
+                            )
+                            for i in range(12)
+                        ]
+                        vehicle(color, coords)
+            vehicle((241, 105, 40), [(-20, -10, 10), (20, -10, 10), (20, 10, 10), (-20, 10, 10)])
+            vehicle((57, 75, 75), [(-14, -8, 10), (-14, 8, 10), (-8, 7, 17), (-8, -7, 17)])
+            vehicle((241, 105, 40), [(-8, -7, 17), (0, -7, 17), (0, 7, 17), (-8, 7, 17)])
+            vehicle((48, 67, 70), [(0, -7, 17), (0, 7, 17), (5, 8, 10), (5, -8, 10)])
+            for y in (-8, 4):
+                vehicle((255, 92, 42), [(-22, y, 5), (-22, y + 4, 5), (-22, y + 4, 8), (-22, y, 8)])
+            vehicle((43, 42, 37), [(-22.2, -3, 4), (-22.2, 3, 4), (-22.2, 3, 7), (-22.2, -3, 7)])
+            vehicle((78, 54, 36), [(-22, -11, 12), (-19, -11, 12), (-19, 11, 12), (-22, 11, 12)])
+            vehicle(
+                (250, 135, 57), [(-18, -8, 10.2), (-15, -8, 10.2), (-15, 8, 10.2), (-18, 8, 10.2)]
+            )
+
+        if effects:
+            for puff in effects.puffs:
+                x, depth, z = camera_point(puff.position, puff.age * 12)
+                if depth < near:
+                    continue
+                px = round(640 + x * focal / depth)
+                py = round(horizon + (height - z) * focal / depth)
+                radius = min(35, max(1, round((2 + puff.age * 9) * focal / depth / 3)))
+                if -radius < px < 1280 + radius and -radius < py < 720 + radius:
+                    pygame.draw.circle(target, (122, 124, 116), (px, py), radius)

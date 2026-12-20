@@ -26,8 +26,12 @@
 - src/gullyshift/audio.py synthesizes local sound effects.
 - src/gullyshift/config.py validates and persists settings.
 - src/gullyshift/design.py defines shared colors and display sizes.
+- src/gullyshift/effects.py manages bounded tyre marks, smoke and impact shake.
 - src/gullyshift/illustration.py draws the original title coupe.
+- src/gullyshift/perspective.py renders the chase, close and rear views.
 - src/gullyshift/physics.py simulates the car and road collisions.
+- src/gullyshift/race.py manages checkpoint order, timing and drift chains.
+- src/gullyshift/records.py validates and saves personal bests.
 - src/gullyshift/render.py draws cached streets, buildings, cars and the camera view.
 - src/gullyshift/resources.py locates bundled resources and loads the font.
 - src/gullyshift/track.py loads and queries road geometry.
@@ -41,3 +45,4 @@
 - tests/test_config.py checks validation and persistence.
 - tests/test_game.py checks menu, input, resizing, pause and restart.
 - tests/test_physics.py checks movement, collisions, drift and repeatability.
+- tests/test_race.py verifies race progression, reverse, nitro, drift scoring and records.

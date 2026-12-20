@@ -42,6 +42,10 @@ def test_drive_pause_restart(game):
     assert game.screen == "drive"
     start = game.car.position.copy()
     game.update(0.08, Input(throttle=1))
+    assert game.car.position == start
+    for _ in range(31):
+        game.update(0.1, Input())
+    game.update(0.08, Input(throttle=1))
     assert game.car.position != start
     key(game, pygame.K_ESCAPE)
     assert game.screen == "pause"
@@ -81,3 +85,38 @@ def test_settings_mouse_arrows(game):
     assert game.settings.resolution == 1
     game.event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(870, 169)))
     assert game.settings.resolution == 0
+
+
+def test_camera_modes_and_rear_view(game):
+    key(game, pygame.K_RETURN)
+    for expected in (1, 2, 0):
+        key(game, pygame.K_c)
+        assert game.camera.mode == expected
+        game.draw()
+    game.update(0.05, Input(rear=True))
+    assert game.rear
+    game.draw()
+
+
+def test_countdown_pause_and_results_flow(game, monkeypatch):
+    key(game, pygame.K_RETURN)
+    key(game, pygame.K_ESCAPE)
+    countdown = game.race.countdown
+    game.update(0.1, Input(throttle=1))
+    assert game.race.countdown == countdown
+    key(game, pygame.K_ESCAPE)
+    game.race.countdown = 0
+
+    def finish(previous, car, dt):
+        game.race.finished = True
+        game.race.elapsed = 30
+        game.race.lap_times = [10, 10, 10]
+
+    monkeypatch.setattr(game.race, "step", finish)
+    game.update(0.02, Input(throttle=1))
+    assert game.screen == "results"
+    assert game.path.with_name("records.json").exists()
+    game.draw()
+    key(game, pygame.K_RETURN)
+    assert game.screen == "drive"
+    assert game.race.countdown > 0

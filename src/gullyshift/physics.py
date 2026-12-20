@@ -16,6 +16,8 @@ class Input:
     steer: float = 0
     brake: bool = False
     handbrake: bool = False
+    nitro: bool = False
+    rear: bool = False
 
 
 @dataclass
@@ -24,6 +26,11 @@ class Car:
     heading: float
     velocity: Vector2 = field(default_factory=Vector2)
     sliding: bool = False
+    reverse_hold: float = 0
+    nitro: float = 100
+    boosting: bool = False
+    nitro_locked: bool = False
+    impact: float = 0
 
     @classmethod
     def at_start(cls, track: Track) -> "Car":
@@ -41,26 +48,62 @@ class Car:
         longitudinal = self.velocity.dot(forward)
         lateral = self.velocity.dot(side)
         throttle = max(0, min(1, controls.throttle))
-        longitudinal += throttle * 245 * dt
+        # Holding the brake at a stop engages reverse after a short delay.
+        if controls.brake and abs(longitudinal) < 5 and not throttle:
+            self.reverse_hold += dt
+        elif not (controls.brake and longitudinal < 0 and self.reverse_hold >= 0.3):
+            self.reverse_hold = 0
+        self.boosting = bool(
+            controls.nitro
+            and throttle
+            and longitudinal >= 30
+            and self.nitro > 0
+            and not self.nitro_locked
+            and not controls.brake
+        )
         if controls.brake:
-            longitudinal = max(0, longitudinal - 360 * dt) if longitudinal >= 0 else 0
+            if longitudinal > 0:
+                longitudinal = max(0, longitudinal - 360 * dt)
+            elif self.reverse_hold >= 0.3:
+                longitudinal = max(-115, longitudinal - 145 * dt)
+        elif throttle:
+            if longitudinal < 0:
+                longitudinal = min(0, longitudinal + 360 * dt)
+            else:
+                longitudinal += throttle * (245 + (320 if self.boosting else 0)) * dt
         longitudinal *= math.exp(-0.38 * dt)
-        longitudinal = max(0, min(460, longitudinal))
+        longitudinal = max(-115, min(620, longitudinal))
+        if not self.boosting and longitudinal > 460:
+            longitudinal = max(460, longitudinal - 500 * dt)
         grip = 1.8 if controls.handbrake else 8.5
         lateral *= math.exp(-grip * dt)
         self.velocity = forward * longitudinal + side * lateral
         self.position += self.velocity * dt
         center, _, distance = track.nearest(self.position)
         limit = track.width / 2 - 12
+        self.impact = 0
         if distance > limit:
             normal = (self.position - center).normalize()
             self.position = center + normal * limit
             outward = self.velocity.dot(normal)
             if outward > 0:
+                self.impact = outward
                 self.velocity -= normal * outward * 1.35
             self.velocity *= 0.78
         self.sliding = abs(lateral) > 22 and self.velocity.length() > 55
+        if self.boosting:
+            self.nitro = max(0, self.nitro - 32 * dt)
+            if self.nitro == 0:
+                self.nitro_locked = True
+        else:
+            self.nitro = min(100, self.nitro + (16 if self.sliding else 4) * dt)
+            if self.nitro >= 20:
+                self.nitro_locked = False
 
     @property
     def speed_kmh(self) -> int:
         return round(self.velocity.length() * 0.64)
+
+    @property
+    def reversing(self) -> bool:
+        return self.velocity.dot(Vector2(math.cos(self.heading), math.sin(self.heading))) < -2

@@ -4,13 +4,19 @@ An offline urban arcade racer set on fictional streets inspired by Lahore. The g
 
 ## Current build
 
-Phase 0 includes a working title menu, Canal Ring driving prototype, acceleration, braking, steering, handbrake, road collisions, a follow camera and pause/restart. Resolution, graphics quality and volume persist locally. The title art and street geometry are original. The bundled Barlow Condensed font is distributed under the SIL Open Font License in assets/OFL.txt.
+Phase 1 includes a three-lap Canal Ring circuit with a countdown, ordered checkpoints, lap timing, drift scoring, combos, nitro and local personal bests. Drive in isometric, chase or close view, or hold the rear view key. Braking engages reverse after a short hold at rest. The game includes bounded tyre marks, smoke and impact shake in the isometric view.
 
-Race rules, laps, rivals, garage, records and Track Studio are planned for later phases. The driving prototype does not award race results.
+Garage, rivals, additional tracks and Track Studio remain planned. Personal records are saved beside the settings file.
 
 ## Install
 
-Use Python 3.12. From PowerShell in the project directory run
+Use Python 3.12. If `py -3.12 --version` reports no runtime on Windows, install it with
+
+```powershell
+winget install --id Python.Python.3.12 --exact --source winget
+```
+
+Reopen PowerShell after installation. From the project directory run
 
 ```powershell
 py -3.12 -m venv .venv
@@ -35,13 +41,16 @@ Settings are saved under the user's local application data directory on Windows.
 | Menu selection | Up / Down or W / S |
 | Select | Enter or Space |
 | Accelerate | W or Up |
-| Brake | S or Down |
+| Brake / reverse | S or Down, hold at rest for reverse |
 | Steer | A / D or Left / Right |
-| Handbrake | Space |
+| Handbrake / drift | Space |
+| Nitro | Hold Shift |
+| Cycle camera | C |
+| Rear view | Hold V |
 | Pause or back | Esc |
 | Restart drive | R |
 
-Menu items and settings arrows also accept mouse clicks. In Settings use Left / Right or A / D to change the selected value.
+Menu, settings arrows, pause and result options also accept mouse clicks. In Settings use Left / Right or A / D to change the selected value.
 
 ## Checks
 
