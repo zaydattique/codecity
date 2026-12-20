@@ -52,6 +52,8 @@ class DriftScore:
 class Race:
     track: Track
     countdown: float = COUNTDOWN
+    target_laps: int | None = LAPS
+    time_limit: float | None = None
     elapsed: float = 0
     lap_elapsed: float = 0
     completed: int = 0
@@ -69,19 +71,23 @@ class Race:
         self.elapsed += dt
         self.lap_elapsed += dt
         self.drift.step(car.sliding, car.velocity.length(), dt, car.impact)
+        if self.time_limit is not None and self.elapsed >= self.time_limit:
+            self.finished = True
+            self.drift.finish()
+            return
         if self.gates[self.next_gate].crossed(previous, car.position):
             if self.next_gate == 0:
                 self.completed += 1
                 self.lap_times.append(self.lap_elapsed)
                 self.lap_elapsed = 0
-                if self.completed >= LAPS:
+                if self.target_laps is not None and self.completed >= self.target_laps:
                     self.finished = True
                     self.drift.finish()
             self.next_gate = (self.next_gate + 1) % len(self.gates)
 
     @property
     def lap(self) -> int:
-        return min(self.completed + 1, LAPS)
+        return min(self.completed + 1, self.target_laps) if self.target_laps else self.completed + 1
 
 
 def format_time(seconds: float) -> str:

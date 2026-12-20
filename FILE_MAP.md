@@ -17,7 +17,9 @@
 - assets/barlow-bold.b85 contains the compressed, Base85-encoded Barlow Condensed Bold font.
 - assets/OFL.txt contains the font license.
 - data/cars.json defines fictional car specifications and unlock costs.
-- data/canal_ring.json defines the circuit control points, width and scenery seed.
+- data/canal_ring.json defines the Canal Ring circuit.
+- data/walled_bazaar.json defines the narrower Walled Bazaar circuit.
+- data/ring_express.json defines the wider Ring Express circuit.
 
 ## Python package
 
@@ -28,6 +30,8 @@
 - src/gullyshift/config.py validates and persists settings.
 - src/gullyshift/design.py defines shared colors and display sizes.
 - src/gullyshift/effects.py manages bounded tyre marks, smoke and impact shake.
+- src/gullyshift/events_ui.py draws mode and track selection and event records.
+- src/gullyshift/session.py manages race modes, AI driving, traffic, contacts and position.
 - src/gullyshift/garage.py owns car specifications, tuning, purchases and profile validation.
 - src/gullyshift/garage_ui.py implements the garage controls and live preview.
 - src/gullyshift/illustration.py draws the original title coupe.
@@ -50,3 +54,4 @@
 - tests/test_physics.py checks movement, collisions, drift and repeatability.
 - tests/test_race.py verifies race progression, reverse, nitro, drift scoring and records.
 - tests/test_garage.py checks purchases, persistence, tuning, recovery and appearance rendering.
+- tests/test_sessions.py checks track geometry, autonomous races, mode rules, records and navigation.

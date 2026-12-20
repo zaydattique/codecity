@@ -22,7 +22,7 @@ Acceptance requires changes to affect driving and survive restart. Each menu act
 
 Add two distinct tracks, navigating AI rivals, traffic, circuit races, drift challenges, time trials and records. Depend on the Phase 1 checkpoint and scoring systems.
 
-Acceptance requires AI to steer, brake and recover, and results to derive from actual runs.
+Acceptance requires AI to steer, brake and recover, all three tracks to support ordered laps, and results and per-event records to derive from actual runs. Circuit Race uses three rivals and traffic, Drift Challenge uses a 90 second limit and traffic, and Time Trial uses one clear lap.
 
 ## Phase 4: Track Studio
 

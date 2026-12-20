@@ -2,7 +2,7 @@
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from pygame import Vector2
@@ -25,6 +25,39 @@ class Track:
     seed: int
     width: float
     path: list[Vector2]
+    id: str = "canal_ring"
+    distances: list[float] = field(init=False)
+    length: float = field(init=False)
+
+    def __post_init__(self):
+        self.distances = [0.0]
+        for i, point in enumerate(self.path):
+            self.distances.append(
+                self.distances[-1] + point.distance_to(self.path[(i + 1) % len(self.path)])
+            )
+        self.length = self.distances[-1]
+
+    def sample(self, distance: float) -> tuple[Vector2, Vector2]:
+        from bisect import bisect_right
+
+        distance %= self.length
+        i = min(len(self.path) - 1, bisect_right(self.distances, distance) - 1)
+        a, b = self.path[i], self.path[(i + 1) % len(self.path)]
+        delta = b - a
+        return a + delta * ((distance - self.distances[i]) / delta.length()), delta.normalize()
+
+    def progress(self, pos: Vector2) -> float:
+        best, along = math.inf, 0.0
+        for i, a in enumerate(self.path):
+            delta = self.path[(i + 1) % len(self.path)] - a
+            length_sq = delta.length_squared()
+            if not length_sq:
+                continue
+            t = max(0, min(1, (pos - a).dot(delta) / length_sq))
+            distance = pos.distance_squared_to(a + delta * t)
+            if distance < best:
+                best, along = distance, self.distances[i] + math.sqrt(length_sq) * t
+        return along
 
     def nearest(self, pos: Vector2) -> tuple[Vector2, Vector2, float]:
         best_dist = math.inf
@@ -44,13 +77,16 @@ class Track:
 
 
 def load_track(path: Path | None = None) -> Track:
-    data = json.loads((path or resource_root() / "data" / "canal_ring.json").read_text())
+    path = path or resource_root() / "data" / "canal_ring.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
     points = [Vector2(p) for p in data["points"]]
     if len(points) < 4 or not 80 <= data["width"] <= 300:
         raise ValueError("Invalid road geometry")
     if any(a == b for a, b in zip(points, points[1:] + points[:1], strict=True)):
         raise ValueError("Road contains duplicate points")
-    return Track(str(data["name"]), int(data["seed"]), float(data["width"]), rounded_path(points))
+    return Track(
+        str(data["name"]), int(data["seed"]), float(data["width"]), rounded_path(points), path.stem
+    )
 
 
 @dataclass(frozen=True)
@@ -88,3 +124,10 @@ def make_gates(track: Track, count: int = 8) -> list[Gate]:
                 break
             target -= length
     return gates
+
+
+TRACK_IDS = ("canal_ring", "walled_bazaar", "ring_express")
+
+
+def load_tracks() -> tuple[Track, ...]:
+    return tuple(load_track(resource_root() / "data" / f"{name}.json") for name in TRACK_IDS)

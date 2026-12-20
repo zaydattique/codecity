@@ -162,7 +162,11 @@ class Street:
                         y,
                         rng.randint(63, 96),
                         rng.randint(55, 86),
-                        rng.randint(28, 72),
+                        rng.randint(65, 125)
+                        if self.track.id == "ring_express"
+                        else rng.randint(38, 85)
+                        if self.track.id == "walled_bazaar"
+                        else rng.randint(28, 72),
                         rng.randrange(3),
                     )
                 )
@@ -176,12 +180,7 @@ class Street:
         ]
         up = Vector2(0, -height)
         roof = [p + up for p in base]
-        colors = [
-            ((121, 99, 74), (91, 76, 61), (151, 128, 93)),
-            ((85, 106, 99), (63, 82, 77), (114, 132, 116)),
-            ((122, 89, 70), (93, 67, 55), (151, 111, 82)),
-        ]
-        front, side, top = colors[style]
+        front, side, top = d.CITY_PALETTES[self.track.id][style]
         polygon(self.surface, (53, 53, 48), [p + Vector2(14, 12) for p in base])
         polygon(self.surface, front, (base[1], base[2], roof[2], roof[1]))
         polygon(self.surface, side, (base[2], base[3], roof[3], roof[2]))
@@ -202,6 +201,9 @@ class Street:
                     (198, 146, 85) if i % 2 else (99, 119, 98),
                     (a, b, b + lip, a + lip),
                 )
+            if self.track.id == "ring_express":
+                inset = [roof[0].lerp(p, 0.70) + Vector2(0, 2) for p in roof]
+                pygame.draw.lines(self.surface, side, True, points(inset), 3)
             # Recessed shop arches and striped market awnings.
             edge = base[1]
             span = base[2] - base[1]
@@ -417,9 +419,13 @@ class Camera:
         )
         self.heading += delta * (1 - math.exp(-8 * dt))
 
-    def render(self, target: pygame.Surface, car: Car, gate=None, rear=False, effects=None):
+    def render(
+        self, target: pygame.Surface, car: Car, gate=None, rear=False, effects=None, vehicles=()
+    ):
         if self.mode or rear:
-            self.perspective.render(target, car, self.heading, self.mode, rear, gate, effects)
+            self.perspective.render(
+                target, car, self.heading, self.mode, rear, gate, effects, vehicles
+            )
             return
         # SDL clips the cached world to the target surface.
         x, y = round(self.center.x - 640), round(self.center.y - 420)
@@ -436,6 +442,14 @@ class Camera:
                     pygame.draw.line(target, (40, 44, 44), a, b, 2)
         if gate is not None:
             draw_gate(target, self.street, gate, Vector2(x, y))
+        for other in sorted(vehicles, key=lambda item: self.street.point(item.position).y):
+            draw_car(
+                target,
+                self.street.point(other.position) - Vector2(x, y),
+                other.heading,
+                1.35,
+                other.appearance,
+            )
         draw_car(
             target,
             self.street.point(car.position) - Vector2(x, y),
