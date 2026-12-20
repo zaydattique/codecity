@@ -16,6 +16,7 @@
 
 - assets/barlow-bold.b85 contains the compressed, Base85-encoded Barlow Condensed Bold font.
 - assets/OFL.txt contains the font license.
+- data/cars.json defines fictional car specifications and unlock costs.
 - data/canal_ring.json defines the circuit control points, width and scenery seed.
 
 ## Python package
@@ -27,6 +28,8 @@
 - src/gullyshift/config.py validates and persists settings.
 - src/gullyshift/design.py defines shared colors and display sizes.
 - src/gullyshift/effects.py manages bounded tyre marks, smoke and impact shake.
+- src/gullyshift/garage.py owns car specifications, tuning, purchases and profile validation.
+- src/gullyshift/garage_ui.py implements the garage controls and live preview.
 - src/gullyshift/illustration.py draws the original title coupe.
 - src/gullyshift/perspective.py renders the chase, close and rear views.
 - src/gullyshift/physics.py simulates the car and road collisions.
@@ -46,3 +49,4 @@
 - tests/test_game.py checks menu, input, resizing, pause and restart.
 - tests/test_physics.py checks movement, collisions, drift and repeatability.
 - tests/test_race.py verifies race progression, reverse, nitro, drift scoring and records.
+- tests/test_garage.py checks purchases, persistence, tuning, recovery and appearance rendering.

@@ -50,3 +50,32 @@ Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. 
 | 960 x 540 | Low | Close | 144.49 | 6.607 | 9.123 |
 
 Repeat with `python scripts/benchmark.py --headless --frames 300`.
+
+## 2026-12-20: Phase 2
+
+- Added three fictional cars with distinct acceleration, speed, steering, braking and grip.
+- Added a live rotating garage preview with paint, wheel and decal choices, three upgrade categories and local purchases.
+- Circuit finishes award credits. Car unlocks require finish counts and credits. Garage choices, levels and progression persist in a validated local profile.
+- Added recovery for invalid garage files with a retained backup.
+- Passed 39 tests and Ruff on Linux. Tests cover actual tuned physics, appearance rendering, purchases, save failures and recovery.
+- Built and installed a fresh wheel in a clean environment. SDL dummy launch and the installed garage screen passed.
+- Reviewed SDL dummy garage renders at 1280 x 720 and 960 x 540. Native Windows interaction remains unverified.
+
+### Phase 2 benchmark
+
+Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. SDL dummy video and audio, 60 warmup frames and 300 uncapped update/draw frames per setting. Straight driving with the starter car. No vsync requested. These measurements do not establish Windows laptop performance.
+
+| Resolution | Quality | Camera | FPS | Median ms | p95 ms |
+| --- | --- | --- | ---: | ---: | ---: |
+| 1280 x 720 | High | Isometric | 572.00 | 1.609 | 2.489 |
+| 1280 x 720 | High | Chase | 117.86 | 8.441 | 11.640 |
+| 1280 x 720 | High | Close | 112.52 | 8.418 | 12.753 |
+| 960 x 540 | High | Isometric | 279.41 | 3.432 | 5.314 |
+| 960 x 540 | High | Chase | 105.84 | 9.508 | 11.657 |
+| 960 x 540 | High | Close | 108.21 | 8.982 | 11.955 |
+| 1280 x 720 | Low | Isometric | 612.46 | 1.579 | 2.019 |
+| 1280 x 720 | Low | Chase | 179.86 | 5.471 | 7.076 |
+| 1280 x 720 | Low | Close | 195.39 | 5.020 | 5.858 |
+| 960 x 540 | Low | Isometric | 352.37 | 2.626 | 4.019 |
+| 960 x 540 | Low | Chase | 139.06 | 6.747 | 10.597 |
+| 960 x 540 | Low | Close | 157.19 | 6.149 | 8.306 |

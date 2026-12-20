@@ -22,6 +22,7 @@ def key(game, value):
 def test_menu_settings_and_persistence(game):
     game.draw()
     key(game, pygame.K_DOWN)
+    key(game, pygame.K_DOWN)
     key(game, pygame.K_RETURN)
     assert game.screen == "settings"
     key(game, pygame.K_RIGHT)
@@ -62,7 +63,7 @@ def test_drive_pause_restart(game):
 def test_resized_viewport_mouse_selects(game):
     game.window = pygame.display.set_mode((960, 540), pygame.RESIZABLE)
     game.draw()
-    game.event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(90, 270)))
+    game.event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(90, 325)))
     assert game.screen == "settings"
 
 
@@ -78,6 +79,7 @@ def test_keyboard_mapping(monkeypatch):
 
 
 def test_settings_mouse_arrows(game):
+    key(game, pygame.K_DOWN)
     key(game, pygame.K_DOWN)
     key(game, pygame.K_RETURN)
     game.draw()
@@ -116,6 +118,11 @@ def test_countdown_pause_and_results_flow(game, monkeypatch):
     game.update(0.02, Input(throttle=1))
     assert game.screen == "results"
     assert game.path.with_name("records.json").exists()
+    assert game.profile.finishes == 1
+    assert game.profile.credits == 250
+    assert game.garage_path.exists()
+    game.update(0.1, Input())
+    assert game.profile.finishes == 1
     game.draw()
     key(game, pygame.K_RETURN)
     assert game.screen == "drive"

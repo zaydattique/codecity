@@ -7,6 +7,7 @@ import pygame
 from pygame import Vector2
 
 from gullyshift import design as d
+from gullyshift.garage import paint_shade
 
 
 class Perspective:
@@ -231,17 +232,28 @@ class Perspective:
         if not rear:
             f = Vector2(math.cos(car.heading), math.sin(car.heading))
             s = Vector2(-f.y, f.x)
+            paint = car.appearance.color
+            length, width, height_scale = ((1, 1, 1), (0.88, 1.03, 1.18), (1.12, 0.96, 0.92))[
+                car.appearance.body
+            ]
 
             def vehicle(color, coords):
                 polygon(
-                    color, [camera_point(car.position + f * x + s * y, z) for x, y, z in coords]
+                    color,
+                    [
+                        camera_point(
+                            car.position + f * x * length + s * y * width, z * height_scale
+                        )
+                        for x, y, z in coords
+                    ],
                 )
 
             vehicle((25, 28, 27), [(-24, -13, 0), (24, -13, 0), (24, 13, 0), (-24, 13, 0)])
             vehicle((135, 50, 24), [(-22, -10, 3), (-22, 10, 3), (-20, 10, 10), (-20, -10, 10)])
             for side in (-10, 10):
                 vehicle(
-                    (195, 69, 23), [(-22, side, 3), (22, side, 3), (20, side, 10), (-20, side, 10)]
+                    paint_shade(paint, 0.8),
+                    [(-22, side, 3), (22, side, 3), (20, side, 10), (-20, side, 10)],
                 )
             for side in (-10.2, 10.2):
                 for axle in (-14, 13):
@@ -255,13 +267,39 @@ class Perspective:
                             for i in range(12)
                         ]
                         vehicle(color, coords)
-            vehicle((241, 105, 40), [(-20, -10, 10), (20, -10, 10), (20, 10, 10), (-20, 10, 10)])
+                    if car.appearance.wheels != 1:
+                        count = 5 if car.appearance.wheels == 0 else 8
+                        for i in range(count):
+                            a = i * math.tau / count
+                            x = axle + math.cos(a) * 2.5
+                            z = 4 + math.sin(a) * 2.5
+                            vehicle(
+                                (60, 66, 63),
+                                [
+                                    (x - 0.7, side, z - 0.7),
+                                    (x + 0.7, side, z - 0.7),
+                                    (x + 0.7, side, z + 0.7),
+                                    (x - 0.7, side, z + 0.7),
+                                ],
+                            )
+            vehicle(
+                paint_shade(paint, 1), [(-20, -10, 10), (20, -10, 10), (20, 10, 10), (-20, 10, 10)]
+            )
             vehicle((57, 75, 75), [(-14, -8, 10), (-14, 8, 10), (-8, 7, 17), (-8, -7, 17)])
-            vehicle((241, 105, 40), [(-8, -7, 17), (0, -7, 17), (0, 7, 17), (-8, 7, 17)])
+            vehicle(paint_shade(paint, 1), [(-8, -7, 17), (0, -7, 17), (0, 7, 17), (-8, 7, 17)])
             vehicle((48, 67, 70), [(0, -7, 17), (0, 7, 17), (5, 8, 10), (5, -8, 10)])
             for y in (-8, 4):
                 vehicle((255, 92, 42), [(-22, y, 5), (-22, y + 4, 5), (-22, y + 4, 8), (-22, y, 8)])
             vehicle((43, 42, 37), [(-22.2, -3, 4), (-22.2, 3, 4), (-22.2, 3, 7), (-22.2, -3, 7)])
+            if car.appearance.decal == 1:
+                for y in (-4, 2):
+                    vehicle(
+                        (236, 226, 196),
+                        [(-19, y, 10.3), (19, y, 10.3), (19, y + 2, 10.3), (-19, y + 2, 10.3)],
+                    )
+            elif car.appearance.decal == 2:
+                for y in (-10.1, 10.1):
+                    vehicle((236, 226, 196), [(-17, y, 5), (2, y, 5), (10, y, 9), (-9, y, 9)])
             vehicle((78, 54, 36), [(-22, -11, 12), (-19, -11, 12), (-19, 11, 12), (-22, 11, 12)])
             vehicle(
                 (250, 135, 57), [(-18, -8, 10.2), (-15, -8, 10.2), (-15, 8, 10.2), (-18, 8, 10.2)]

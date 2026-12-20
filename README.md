@@ -4,9 +4,11 @@ An offline urban arcade racer set on fictional streets inspired by Lahore. The g
 
 ## Current build
 
-Phase 1 includes a three-lap Canal Ring circuit with a countdown, ordered checkpoints, lap timing, drift scoring, combos, nitro and local personal bests. Drive in isometric, chase or close view, or hold the rear view key. Braking engages reverse after a short hold at rest. The game includes bounded tyre marks, smoke and impact shake in the isometric view.
+Phase 2 adds a garage with three fictional cars, live paint, wheel and decal previews, performance upgrades and persistent unlocks. Each car has distinct handling. Finish circuits to earn credits and unlock the next cars.
 
-Garage, rivals, additional tracks and Track Studio remain planned. Personal records are saved beside the settings file.
+The game includes a three-lap Canal Ring circuit with a countdown, ordered checkpoints, lap timing, drift scoring, combos, nitro and local personal bests. Drive in isometric, chase or close view, or hold the rear view key. Braking engages reverse after a short hold at rest. The game includes bounded tyre marks, smoke and impact shake in the isometric view.
+
+Rivals, additional tracks and Track Studio remain planned. Personal records and the garage are saved beside the settings file.
 
 ## Install
 
@@ -51,6 +53,14 @@ Settings are saved under the user's local application data directory on Windows.
 | Restart drive | R |
 
 Menu, settings arrows, pause and result options also accept mouse clicks. In Settings use Left / Right or A / D to change the selected value.
+
+## Garage
+
+Open Garage from the main menu. Select a car, then choose Customize, Equip car or Buy car. Use Tab to move between the car list, categories and options. Arrow keys or WASD change the selection. Enter applies the highlighted action. Q and E rotate the preview. Mouse clicks also select options and apply changes.
+
+Finishing a circuit awards 250 CR plus a drift bonus of up to 150 CR. Badal R requires one finish and 350 CR. Safar GT requires three finishes and 800 CR. Engine, handling and brake upgrades have three levels. Paint, wheels and decals are free.
+
+If a garage save is invalid, open Garage and choose Recover garage. Confirm the action to preserve the invalid file as a backup and create a fresh profile.
 
 ## Checks
 

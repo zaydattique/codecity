@@ -1,6 +1,7 @@
 """Game loop, input routing and screen composition."""
 
 import argparse
+import copy
 import math
 import sys
 from pathlib import Path
@@ -12,6 +13,8 @@ from gullyshift import design as d
 from gullyshift.audio import Audio
 from gullyshift.config import Settings, load_settings, save_settings, settings_path
 from gullyshift.effects import Effects
+from gullyshift.garage import Profile, load_catalog, load_profile, save_profile
+from gullyshift.garage_ui import GarageScreen
 from gullyshift.illustration import coupe_art
 from gullyshift.physics import STEP, Car, Input
 from gullyshift.race import LAPS, Race, format_time
@@ -31,8 +34,18 @@ class Game:
         self.fonts = {size: load_font(size) for size in (18, 22, 26, 32, 42, 64, 78)}
         self.audio = Audio(settings.volume)
         self.track = load_track()
+        self.catalog = load_catalog()
+        self.garage_path = path.with_name("garage.json")
+        self.garage_error = ""
+        try:
+            self.profile = load_profile(self.garage_path, self.catalog)
+        except ValueError:
+            self.profile = Profile()
+            self.garage_error = "Garage save is invalid. Recover to keep a backup."
+        self.garage = None
+        self.reward = 0
         self.street = Street(self.track, settings.quality)
-        self.car = Car.at_start(self.track)
+        self.car = self.make_car()
         self.camera = Camera(self.street, self.car)
         self.race = Race(self.track)
         self.effects = Effects(settings.quality)
@@ -71,7 +84,7 @@ class Game:
         self.label("GULLYSHIFT", 78, d.WHITE, (45, 75))
         self.label("DRIFT LEAGUE", 32, d.ORANGE, (49, 159))
         pygame.draw.line(c, d.LINE, (48, 221), (394, 221), 2)
-        for i, title in enumerate(("Play", "Settings", "Quit")):
+        for i, title in enumerate(("Play", "Garage", "Settings", "Quit")):
             y = 258 + i * 74
             if i == self.selected:
                 pygame.draw.rect(c, d.PANEL, (40, y, 360, 60))
@@ -179,6 +192,8 @@ class Game:
         c = self.canvas
         c.fill(d.CHARCOAL)
         self.label("Circuit Complete", 64, d.WHITE, (64, 45))
+        if self.reward:
+            self.label(f"+{self.reward} CR", 42, d.ORANGE, (1208, 61), "topright")
         pygame.draw.line(c, d.ORANGE, (64, 136), (1208, 136), 3)
         rows = [
             ("Total time", format_time(self.race.elapsed)),
@@ -204,6 +219,8 @@ class Game:
             self.menu()
         elif self.screen == "settings":
             self.settings_screen()
+        elif self.screen == "garage":
+            self.garage.draw(self.canvas, self.label)
         elif self.screen == "results":
             self.results()
         else:
@@ -220,14 +237,20 @@ class Game:
             pygame.transform.smoothscale(self.canvas, size, self.window.subsurface(self.viewport))
         pygame.display.flip()
 
+    def make_car(self):
+        spec = next(car for car in self.catalog if car.id == self.profile.active)
+        build = self.profile.builds[spec.id]
+        return Car.at_start(self.track, build.tune(spec), build.appearance(spec))
+
     def start(self):
-        self.car = Car.at_start(self.track)
+        self.car = self.make_car()
         self.camera = Camera(self.street, self.car)
         self.race = Race(self.track)
         self.effects = Effects(self.settings.quality)
         self.rear = False
         self.result_message = ""
         self.record_values = {}
+        self.reward = 0
         self.accumulator = 0
         self.screen = "drive"
         self.selected = 0
@@ -238,6 +261,11 @@ class Game:
             if self.selected == 0:
                 self.start()
             elif self.selected == 1:
+                self.garage = GarageScreen(
+                    self.catalog, self.profile, self.garage_path, self.garage_error
+                )
+                self.screen = "garage"
+            elif self.selected == 2:
                 self.screen, self.setting = "settings", 0
             else:
                 self.running = False
@@ -292,18 +320,22 @@ class Game:
                     self.screen, self.selected = "pause", 0
                 elif self.screen == "pause":
                     self.screen = "drive"
-                elif self.screen in ("settings", "results"):
-                    self.screen, self.selected = "menu", 0
+                elif self.screen in ("settings", "results", "garage"):
+                    self.screen, self.selected = "menu", 1 if self.screen == "garage" else 0
                 else:
                     self.running = False
             elif self.screen in ("menu", "pause", "results"):
-                count = 2 if self.screen == "results" else 3
+                count = {"results": 2, "menu": 4, "pause": 3}[self.screen]
                 if key in (pygame.K_UP, pygame.K_w):
                     self.selected = (self.selected - 1) % count
                 elif key in (pygame.K_DOWN, pygame.K_s):
                     self.selected = (self.selected + 1) % count
                 elif key in (pygame.K_RETURN, pygame.K_SPACE):
                     self.activate()
+            elif self.screen == "garage":
+                self.garage.key(key)
+                self.profile = self.garage.profile
+                self.garage_error = self.garage.error
             elif self.screen == "settings":
                 if key in (pygame.K_UP, pygame.K_w):
                     self.setting = (self.setting - 1) % 3
@@ -319,13 +351,17 @@ class Game:
                 elif key == pygame.K_c:
                     self.camera.cycle()
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if self.screen in ("menu", "settings", "pause", "results") and hasattr(
+            if self.screen in ("menu", "settings", "pause", "results", "garage") and hasattr(
                 self, "viewport"
             ):
                 x, y = event.pos
                 if self.viewport.collidepoint(x, y):
                     x = (x - self.viewport.x) * 1280 / self.viewport.width
                     y = (y - self.viewport.y) * 720 / self.viewport.height
+                    if self.screen == "garage":
+                        self.garage.click(x, y)
+                        self.profile = self.garage.profile
+                        self.garage_error = self.garage.error
                     if self.screen == "settings" and 64 <= x <= 1208 and 190 <= y < 468:
                         row = int((y - 190) // 100)
                         if row < 3 and (y - 190) % 100 < 78:
@@ -341,13 +377,16 @@ class Game:
                         self.selected = min(1, int((y - 435) // 53))
                         self.activate()
                     if self.screen == "menu" and 40 <= x <= 400:
-                        for i in range(3):
+                        for i in range(4):
                             if 258 + i * 74 <= y <= 318 + i * 74:
                                 self.selected = i
                                 self.activate()
                                 break
 
     def update(self, elapsed: float, controls: Input):
+        if self.screen == "garage":
+            keys = pygame.key.get_pressed()
+            self.garage.angle += (int(keys[pygame.K_e]) - int(keys[pygame.K_q])) * elapsed
         if self.screen != "drive":
             self.accumulator = 0
             self.audio.update_engine(0, False)
@@ -370,6 +409,17 @@ class Game:
                     self.record_values = save_result(self.path.with_name("records.json"), self.race)
                 except (OSError, ValueError) as exc:
                     self.result_message = f"Could not save records: {exc}"
+                if self.garage_error:
+                    self.result_message = "Garage reward could not be saved"
+                else:
+                    updated = copy.deepcopy(self.profile)
+                    reward = updated.reward(self.race.drift.total)
+                    try:
+                        save_profile(self.garage_path, updated, self.catalog)
+                        self.profile = updated
+                        self.reward = reward
+                    except (OSError, ValueError) as exc:
+                        self.result_message = f"Could not save garage reward: {exc}"
                 break
         self.audio.update_engine(
             self.car.velocity.length(), self.race.countdown <= 0 and self.screen == "drive"

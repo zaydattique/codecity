@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 from pygame import Vector2
 
+from gullyshift.garage import Appearance, Handling
 from gullyshift.track import Track
 
 STEP = 1 / 120
@@ -31,17 +32,26 @@ class Car:
     boosting: bool = False
     nitro_locked: bool = False
     impact: float = 0
+    tune: Handling = field(default_factory=Handling)
+    appearance: Appearance = field(default_factory=Appearance)
 
     @classmethod
-    def at_start(cls, track: Track) -> "Car":
+    def at_start(
+        cls, track: Track, tune: Handling | None = None, appearance: Appearance | None = None
+    ) -> "Car":
         direction = (track.path[1] - track.path[0]).normalize()
-        return cls(track.path[0].copy(), math.atan2(direction.y, direction.x))
+        return cls(
+            track.path[0].copy(),
+            math.atan2(direction.y, direction.x),
+            tune=tune or Handling(),
+            appearance=appearance or Appearance(),
+        )
 
     def step(self, controls: Input, track: Track, dt: float = STEP) -> None:
         forward = Vector2(math.cos(self.heading), math.sin(self.heading))
         speed = self.velocity.dot(forward)
         steering = max(-1, min(1, controls.steer))
-        turn = min(abs(speed) / 65, 1) * (1.85 if controls.handbrake else 1.35)
+        turn = min(abs(speed) / 65, 1) * (self.tune.handling * (1.37 if controls.handbrake else 1))
         self.heading += steering * turn * dt * (1 if speed >= 0 else -1)
         forward = Vector2(math.cos(self.heading), math.sin(self.heading))
         side = Vector2(-forward.y, forward.x)
@@ -63,19 +73,21 @@ class Car:
         )
         if controls.brake:
             if longitudinal > 0:
-                longitudinal = max(0, longitudinal - 360 * dt)
+                longitudinal = max(0, longitudinal - self.tune.braking * dt)
             elif self.reverse_hold >= 0.3:
                 longitudinal = max(-115, longitudinal - 145 * dt)
         elif throttle:
             if longitudinal < 0:
-                longitudinal = min(0, longitudinal + 360 * dt)
+                longitudinal = min(0, longitudinal + self.tune.braking * dt)
             else:
-                longitudinal += throttle * (245 + (320 if self.boosting else 0)) * dt
+                longitudinal += (
+                    throttle * (self.tune.acceleration + (320 if self.boosting else 0)) * dt
+                )
         longitudinal *= math.exp(-0.38 * dt)
-        longitudinal = max(-115, min(620, longitudinal))
-        if not self.boosting and longitudinal > 460:
-            longitudinal = max(460, longitudinal - 500 * dt)
-        grip = 1.8 if controls.handbrake else 8.5
+        longitudinal = max(-115, min(self.tune.top_speed * 1.35, longitudinal))
+        if not self.boosting and longitudinal > self.tune.top_speed:
+            longitudinal = max(self.tune.top_speed, longitudinal - 500 * dt)
+        grip = self.tune.grip * (1.8 / 8.5) if controls.handbrake else self.tune.grip
         lateral *= math.exp(-grip * dt)
         self.velocity = forward * longitudinal + side * lateral
         self.position += self.velocity * dt
