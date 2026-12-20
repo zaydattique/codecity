@@ -33,13 +33,14 @@ class LocalSession:
             if not race.finished:
                 car.step(controls, self.track, dt, self.wet)
         if not any(r.finished for r in self.races):
-            resolve_contact(*self.cars)
+            resolve_contact(*self.cars, *previous, dt)
         newly_finished = []
         for i, (car, race) in enumerate(zip(self.cars, self.races, strict=True)):
             if not race.finished:
                 race.step(previous[i], car, dt)
                 if race.finished:
-                    newly_finished.append(i)
+                    if not race.dnf:
+                        newly_finished.append(i)
                     car.velocity *= 0
                     car.boosting = False
                     car.sliding = False
@@ -61,6 +62,8 @@ class LocalSession:
         return 1 if progress[player] >= progress[1 - player] else 2
 
     def place(self, player):
+        if self.races[player].dnf:
+            return None
         for i, item in enumerate(self.order):
             if item == player:
                 return i + 1

@@ -35,7 +35,7 @@ jobs:
         run: |
           python -m venv .release-venv
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          .\.release-venv\Scripts\python.exe -m pip install --no-index --find-links wheelhouse gullyshift==0.6.0
+          .\.release-venv\Scripts\python.exe -m pip install --no-index --find-links wheelhouse gullyshift==0.7.0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\.release-venv\Scripts\python.exe -m gullyshift --release-check release-install-check.json
       - name: Build and verify Windows executable

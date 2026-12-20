@@ -6,9 +6,10 @@ from dataclasses import dataclass
 from pygame import Vector2
 
 from gullyshift.garage import Appearance, Handling
-from gullyshift.physics import Car, Input
+from gullyshift.physics import RADIUS, Car, Input
 from gullyshift.race import Race
 from gullyshift.track import Track
+from gullyshift.vehicle import GRAVITY, METRES_PER_UNIT, clamp
 
 MODES = ("Circuit Race", "Drift Challenge", "Time Trial")
 MODE_IDS = ("circuit", "drift", "time_trial")
@@ -30,6 +31,12 @@ class Driver:
     stuck: float = 0
     recovery: float = 0
     along: float | None = None
+    avoid_lane: float = 0
+    avoid_time: float = 0
+
+    def __post_init__(self):
+        # Rivals use the same selectable stability control as the player.
+        self.car.assist = True
 
     def drive_input(self, track: Track, others: list[Car], dt: float) -> Input:
         self.decision -= dt
@@ -38,49 +45,76 @@ class Driver:
             self.stuck += dt
         else:
             self.stuck = 0
-        if self.stuck > 2 and self.recovery <= 0:
-            self.recovery = 1.25
+        if self.stuck > 1 and self.recovery <= 0:
+            self.recovery = 6
             self.stuck = 0
         if self.recovery > 0:
             self.recovery -= dt
-            controls = Input(brake=True, steer=-1 if self.lane >= 0 else 1)
+            point, _ = track.sample((self.along or 0) + 35)
+            delta = point - self.car.position
+            error = angle_difference(math.atan2(delta.y, delta.x), self.car.heading)
+            if abs(error) < 0.65 and self.car.velocity.length() < 25:
+                self.recovery = 0
+                controls = Input(throttle=0.35, steer=clamp(error * 2, -1, 1))
+            else:
+                controls = Input(brake=True, steer=-1 if error > 0 else 1)
         else:
             if self.decision <= 0:
                 self.decision = 0.05
+                self.avoid_time = max(0, self.avoid_time - 0.05)
                 along = track.progress(self.car.position, self.along)
                 self.along = along
-                lookahead = 40 + min(speed, 240) * 0.25
+                lookahead = 28 + min(speed, 180) * 0.23
                 point, tangent = track.sample(along + lookahead)
                 side = Vector2(-tangent.y, tangent.x)
-                lane = self.lane
+                lane = self.avoid_lane if self.avoid_time else self.lane
                 forward = Vector2(math.cos(self.car.heading), math.sin(self.car.heading))
                 for other in others:
                     delta = other.position - self.car.position
                     if (
                         0 < delta.dot(forward) < 65
-                        and abs(delta.dot(Vector2(-forward.y, forward.x))) < 22
+                        and abs(delta.dot(Vector2(-forward.y, forward.x))) < 27
                     ):
-                        lane = -30 if self.lane >= 0 else 30
+                        offset = delta.dot(side)
+                        lane = (
+                            -min(36, track.width / 2 - 20)
+                            if offset >= 0
+                            else min(36, track.width / 2 - 20)
+                        )
+                        self.avoid_lane, self.avoid_time = lane, 1.2
                         break
                 target = point + side * lane
                 delta = target - self.car.position
                 angle = angle_difference(math.atan2(delta.y, delta.x), self.car.heading)
-                _, before = track.sample(along + 20)
-                _, after = track.sample(along + 100)
-                bend = (
-                    abs(
+                target_mps = self.pace * METRES_PER_UNIT
+                for distance in (0, 15, 30, 45, 60, 85, 110, 145, 180, 220):
+                    _, before = track.sample(along + distance - 8)
+                    _, after = track.sample(along + distance + 8)
+                    bend = abs(
                         angle_difference(
                             math.atan2(after.y, after.x), math.atan2(before.y, before.x)
                         )
                     )
-                    / 80
+                    curvature = bend / (16 * METRES_PER_UNIT)
+                    corner_speed = math.sqrt(0.30 * GRAVITY / max(curvature, 0.001))
+                    safe_speed = math.sqrt(corner_speed**2 + 2 * 4 * distance * METRES_PER_UNIT)
+                    target_mps = min(target_mps, safe_speed)
+                target_speed = target_mps / METRES_PER_UNIT
+                course_error = angle_difference(
+                    angle + self.car.heading, self.car.heading + self.car.slip_angle
                 )
-                corner_speed = math.sqrt(1.0 / max(bend, 0.00001)) * 10
-                target_speed = min(self.pace, max(75, corner_speed))
+                curvature = 2 * math.sin(course_error) / max(delta.length() * METRES_PER_UNIT, 1)
+                desired_yaw = speed * METRES_PER_UNIT * curvature
+                steer = math.atan(self.car.vehicle.wheelbase * curvature)
+                steer += 0.22 * (desired_yaw - self.car.yaw_rate) + 0.35 * self.car.slip_angle
+                speed_mps = max(1, speed * METRES_PER_UNIT)
+                limit = math.atan(self.car.vehicle.wheelbase * GRAVITY * 0.65 / speed_mps**2)
+                steer = clamp(steer, -limit, limit)
                 self.controls = Input(
-                    throttle=float(speed < target_speed),
-                    brake=speed > target_speed + 18,
-                    steer=max(-1, min(1, angle * 2.8)),
+                    throttle=clamp((target_speed - speed) / 25, 0, 1),
+                    brake=speed > target_speed + 5,
+                    brake_strength=clamp((speed - target_speed) / 35, 0.05, 0.55),
+                    steer=clamp(steer / self.car.vehicle.max_steer, -1, 1),
                 )
             controls = self.controls
         return controls
@@ -89,23 +123,52 @@ class Driver:
         self.car.step(self.drive_input(track, others, dt), track, dt, wet)
 
 
-def resolve_contact(a: Car, b: Car):
+def resolve_contact(a: Car, b: Car, previous_a=None, previous_b=None, dt=0):
+    if a.damage.totaled or b.damage.totaled:
+        return
     delta = b.position - a.position
     distance = delta.length()
-    radius = 34
+    radius = RADIUS * 2
+    # Sweep relative motion so two fast cars cannot pass through each other.
+    if previous_a is not None and previous_b is not None:
+        start = previous_b - previous_a
+        travel = delta - start
+        aa = travel.length_squared()
+        bb = 2 * start.dot(travel)
+        cc = start.length_squared() - radius**2
+        disc = bb * bb - 4 * aa * cc
+        if cc > 0 and aa > 1e-9 and disc >= 0:
+            hit = (-bb - math.sqrt(disc)) / (2 * aa)
+            if 0 <= hit <= 1:
+                a.position = previous_a.lerp(a.position, hit)
+                b.position = previous_b.lerp(b.position, hit)
+                delta = b.position - a.position
+                distance = delta.length()
     if distance >= radius:
-        return
+        if distance > radius + 1e-6:
+            return
     normal = delta / distance if distance > 1e-6 else Vector2(1, 0)
-    overlap = (radius - distance) / 2
-    a.position -= normal * overlap
-    b.position += normal * overlap
+    inv_a, inv_b = 1 / a.vehicle.mass, 1 / b.vehicle.mass
+    overlap = max(0, radius - distance) / (inv_a + inv_b)
+    a.position -= normal * overlap * inv_a
+    b.position += normal * overlap * inv_b
     closing = (a.velocity - b.velocity).dot(normal)
     if closing > 0:
-        impulse = normal * closing * 0.65
-        a.velocity -= impulse
-        b.velocity += impulse
-        a.impact = max(a.impact, closing)
-        b.impact = max(b.impact, closing)
+        impulse = 1.08 * closing / (inv_a + inv_b)
+        tangent = Vector2(-normal.y, normal.x)
+        tangent_speed = (a.velocity - b.velocity).dot(tangent)
+        friction = max(-impulse * 0.35, min(impulse * 0.35, tangent_speed / (inv_a + inv_b)))
+        combined = normal * impulse + tangent * friction
+        a.velocity -= combined * inv_a
+        b.velocity += combined * inv_b
+        a.contact(
+            -normal, impulse * inv_a * METRES_PER_UNIT, abs(tangent_speed) * METRES_PER_UNIT, dt
+        )
+        b.contact(
+            normal, impulse * inv_b * METRES_PER_UNIT, abs(tangent_speed) * METRES_PER_UNIT, dt
+        )
+        a.yaw_rate *= 0.8
+        b.yaw_rate *= 0.8
 
 
 class Session:
@@ -172,7 +235,8 @@ class Session:
             return
         if self.race.finished:
             self.rank = 1 + sum(
-                d.race.finished and d.race.elapsed < self.race.elapsed for d in self.rivals
+                d.race.finished and not d.race.dnf and d.race.elapsed < self.race.elapsed
+                for d in self.rivals
             )
             return
         player_progress = self.progress(self.race, self.player)
@@ -183,7 +247,9 @@ class Session:
     def step(self, controls: Input, dt: float):
         if self.race.finished or self.race.countdown > 0:
             return
-        active = [d for d in self.rivals if not d.race.finished] + self.traffic
+        active = [d for d in self.rivals if not d.race.finished] + [
+            d for d in self.traffic if not d.car.damage.totaled
+        ]
         previous = self.player.position.copy()
         old_positions = {id(d): d.car.position.copy() for d in active}
         self.player.step(controls, self.track, dt, self.wet)
@@ -192,9 +258,10 @@ class Session:
                 self.track, [self.player] + [d.car for d in active if d is not driver], dt, self.wet
             )
         cars = [self.player] + [d.car for d in active]
+        previous_positions = [previous] + [old_positions[id(d)] for d in active]
         for i, a in enumerate(cars):
-            for b in cars[i + 1 :]:
-                resolve_contact(a, b)
+            for j in range(i + 1, len(cars)):
+                resolve_contact(a, cars[j], previous_positions[i], previous_positions[j], dt)
         self.race.step(previous, self.player, dt)
         for driver in self.rivals:
             if id(driver) in old_positions:
@@ -206,4 +273,6 @@ class Session:
 
     @property
     def vehicles(self) -> list[Car]:
-        return [d.car for d in self.rivals if not d.race.finished] + [d.car for d in self.traffic]
+        return [d.car for d in self.rivals if not d.race.finished] + [
+            d.car for d in self.traffic if not d.car.damage.totaled
+        ]

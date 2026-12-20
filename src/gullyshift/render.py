@@ -10,6 +10,7 @@ from gullyshift import design as d
 from gullyshift.garage import Appearance, paint_shade
 from gullyshift.physics import Car
 from gullyshift.track import Track
+from gullyshift.vehicle import damage_marks
 
 
 def project(p: Vector2) -> Vector2:
@@ -271,6 +272,7 @@ def draw_car(
     heading: float,
     scale: float = 1.0,
     appearance: Appearance | None = None,
+    damage=None,
 ):
     """Draw an original low-poly coupe in projected coordinates."""
     appearance = appearance or Appearance()
@@ -414,6 +416,9 @@ def draw_car(
                     max(1, round(scale * 0.5)),
                 )
 
+    for color, coords in damage_marks(damage):
+        shape(color, coords)
+
 
 def draw_gate(target, street: Street, gate, offset: Vector2):
     side = Vector2(-gate.direction.y, gate.direction.x) * gate.half_width
@@ -478,6 +483,7 @@ class Camera:
                 other.heading,
                 1.35,
                 other.appearance,
+                other.damage,
             )
         draw_car(
             target,
@@ -485,6 +491,7 @@ class Camera:
             car.heading,
             1.35,
             car.appearance,
+            car.damage,
         )
         if effects:
             for puff in effects.puffs:

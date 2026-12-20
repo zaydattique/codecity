@@ -6,6 +6,12 @@ An offline urban arcade racer set on fictional streets inspired by Lahore. The g
 
 Phase 6 adds a standalone release builder, an offline release check and a repeatable driving demo. Local split-screen racing supports independent controls, day and night lighting, rain and sound. Track Studio creates, tests and shares local circuits. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
 
+## Phase 7 driving
+
+The force-based driving model uses a 120 Hz step, automatic gears, progressive tyre grip and per-run damage. Tap Space to initiate a slide, release it and counter-steer. Severe impacts end the run. Settings → Stability enables optional yaw assistance.
+
+See [Phase 7 driving verification](docs/PHASE7_DRIVING_CHECK.md) for traces, the real driving clip and the Windows keyboard playtest. Phase 8 is paused pending that playtest.
+
 ## Screenshots
 
 These captures come from the running game using the release check.

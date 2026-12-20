@@ -1,6 +1,6 @@
 # GULLYSHIFT: Pakistan driving upgrade
 
-Status: approved direction from the owner's 21 December 2026 playtest; implementation pending. Baseline v0.6.0, main 42c751e19f2e72cc5ace6ee087f9a0da795deab7. Phases 0–6 remain historical completed milestones, not a reason to skip new acceptance checks.
+Status: Phase 7 implementation and automated verification completed. The owner keyboard playtest remains open. Phase 8 is paused. Baseline v0.6.0, main 42c751e19f2e72cc5ace6ee087f9a0da795deab7. See [Phase 7 driving verification](PHASE7_DRIVING_CHECK.md).
 
 ## Playtest evidence and root causes
 

@@ -7,6 +7,7 @@ from gullyshift.garage import Build, Profile, load_catalog, load_profile, save_p
 from gullyshift.garage_ui import GarageScreen
 from gullyshift.physics import Car, Input
 from gullyshift.track import load_track
+from gullyshift.vehicle import VEHICLES
 
 
 def test_catalog_and_distinct_handling():
@@ -14,7 +15,7 @@ def test_catalog_and_distinct_handling():
     assert len(catalog) == 3
     assert len({c.base for c in catalog}) == 3
     track = load_track()
-    cars = [Car.at_start(track, spec.base) for spec in catalog]
+    cars = [Car.at_start(track, spec.base, vehicle=VEHICLES[spec.id]) for spec in catalog]
     for car in cars:
         for _ in range(60):
             car.step(Input(throttle=1), track)
@@ -152,9 +153,9 @@ def test_upgrade_changes_simulated_acceleration_and_braking():
     build = Build(levels=[2, 1, 2])
     stock = Car.at_start(track, catalog[0].base)
     tuned = Car.at_start(track, build.tune(catalog[0]))
-    for _ in range(60):
-        stock.step(Input(throttle=1), track)
-        tuned.step(Input(throttle=1), track)
+    for _ in range(120):
+        stock.step(Input(throttle=0.35), track)
+        tuned.step(Input(throttle=0.35), track)
     assert tuned.velocity.length() > stock.velocity.length()
     stock_speed, tuned_speed = stock.velocity.length(), tuned.velocity.length()
     for _ in range(10):

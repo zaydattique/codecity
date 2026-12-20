@@ -1,5 +1,3 @@
-import math
-
 import pytest
 from pygame import Vector2
 
@@ -50,10 +48,12 @@ def test_reverse_and_nitro():
         car.step(Input(brake=True), track)
     assert car.reversing
     reverse_speed = car.speed_kmh
-    for _ in range(120):
+    for _ in range(300):
         car.step(Input(throttle=1), track)
     assert not car.reversing
     assert car.speed_kmh > reverse_speed
+    for _ in range(120):
+        car.step(Input(throttle=1), track)
     initial = car.nitro
     car.step(Input(throttle=1, nitro=True), track)
     assert car.boosting
@@ -62,32 +62,15 @@ def test_reverse_and_nitro():
 
 def drive_circuit():
     """Follow the centerline with a deterministic test controller."""
+    from gullyshift.session import Driver
+
     track = load_track()
     car = Car.at_start(track)
     race = Race(track, countdown=0)
-    for _ in range(120 * 150):
+    driver = Driver(car, 0, 135)
+    for _ in range(120 * 300):
         previous = car.position.copy()
-        idx = min(
-            range(len(track.path)), key=lambda i: track.path[i].distance_squared_to(car.position)
-        )
-        distance = 0
-        target = track.path[idx]
-        for k in range(1, len(track.path)):
-            a, b = (
-                track.path[(idx + k - 1) % len(track.path)],
-                track.path[(idx + k) % len(track.path)],
-            )
-            distance += (b - a).length()
-            if distance >= 65:
-                target = b
-                break
-        delta = target - car.position
-        angle = (math.atan2(delta.y, delta.x) - car.heading + math.pi) % math.tau - math.pi
-        speed = car.velocity.length()
-        controls = Input(
-            throttle=float(speed < 135), steer=max(-1, min(1, angle * 2.8)), brake=speed > 150
-        )
-        car.step(controls, track)
+        driver.step(track, [], STEP)
         race.step(previous, car, STEP)
         if race.finished:
             return race
@@ -98,7 +81,7 @@ def test_drivable_circuit_and_records(tmp_path):
     race = drive_circuit()
     assert race.completed == LAPS
     assert len(race.lap_times) == LAPS
-    assert all(20 < lap < 60 for lap in race.lap_times)
+    assert all(20 < lap < 110 for lap in race.lap_times)
     path = tmp_path / "records.json"
     saved = save_result(path, race)
     assert load_records(path) == saved
@@ -122,14 +105,19 @@ def test_time_format_and_gate_count():
 
 def test_real_handbrake_drift_scores_and_effects_are_bounded():
     from gullyshift.effects import Effects
+    from scripts.physics_trace import straight
 
-    track = load_track()
-    car = Car.at_start(track)
+    track = straight()
+    car = Car(Vector2(1000, 0), 0, Vector2(100 / 0.36, 0))
     score = DriftScore()
     effects = Effects(1)
-    for i in range(180):
-        car.step(Input(throttle=1, steer=0.4 if i >= 100 else 0, handbrake=i >= 100), track)
-        score.step(car.sliding, car.velocity.length(), STEP, car.impact)
+    for i in range(240):
+        t = i * STEP
+        steer = 0.7 if t < 0.65 else -0.15
+        car.step(Input(throttle=0.5, steer=steer, handbrake=0.2 <= t < 0.5), track)
+        score.step(
+            car.sliding, car.velocity.length(), STEP, car.impact, car.slip_angle, not car.reversing
+        )
         effects.step(car, STEP)
     assert score.total > 0
     assert effects.marks

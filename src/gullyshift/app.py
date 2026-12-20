@@ -30,6 +30,7 @@ from gullyshift.session import MODE_IDS, MODES, Session
 from gullyshift.studio_data import compile_track, saved_tracks, track_directory
 from gullyshift.studio_ui import Studio
 from gullyshift.track import Track, load_tracks
+from gullyshift.vehicle import VEHICLES
 from gullyshift.weather import Weather
 
 
@@ -159,16 +160,25 @@ class Game:
             ("Day", "Night")[self.settings.lighting],
             "Rain" if self.settings.rain else "Dry",
             "Open",
+            "On" if self.settings.assist else "Off",
         ]
         for i, (name, value) in enumerate(
             zip(
-                ("Resolution", "Graphics", "Volume", "Lighting", "Weather", "Controls"),
+                (
+                    "Resolution",
+                    "Graphics",
+                    "Volume",
+                    "Lighting",
+                    "Weather",
+                    "Controls",
+                    "Stability",
+                ),
                 values,
                 strict=True,
             )
         ):
-            y = 190 + i * 88 if i < 3 else 454 + (i - 3) * 57
-            height = 70 if i < 3 else 49
+            y = 190 + i * 88 if i < 3 else 454 + (i - 3) * 48
+            height = 70 if i < 3 else 44
             if i == self.setting:
                 pygame.draw.rect(c, d.PANEL, (64, y, 1144, height))
                 pygame.draw.rect(c, d.ORANGE, (64, y, 5, height))
@@ -176,14 +186,14 @@ class Game:
             self.label(
                 value, 32, d.ORANGE if i == self.setting else d.MUTED, (1078, y + 7), "topright"
             )
-            if i < 5:
+            if i != 5:
                 self.label("<", 26, d.MUTED, (1100, y + 11))
                 self.label(">", 26, d.MUTED, (1154, y + 11))
         self.label(
             "Up / Down  Select     Left / Right  Change     Enter  Open     Esc  Back",
             22,
             d.MUTED,
-            (64, 640),
+            (64, 652),
         )
         if self.message:
             self.label(self.message[:90], 18, d.ORANGE, (64, 680))
@@ -231,7 +241,8 @@ class Game:
             self.label("NITRO", 18, d.MUTED, (132, y + 32))
             if race.drift.total:
                 self.label(
-                    f"DRIFT {race.drift.total}  x{race.drift.multiplier}",
+                    f"DRIFT {int(race.drift.chain * race.drift.multiplier)}  "
+                    f"x{race.drift.multiplier}  BANK {race.drift.banked}",
                     22,
                     d.ORANGE,
                     (220, y + 14),
@@ -279,6 +290,12 @@ class Game:
         self.label("NITRO", 18, d.ORANGE if self.car.boosting else d.MUTED, (165, 76), "topright")
         pygame.draw.rect(c, d.LINE, (36, 103, 130, 7))
         pygame.draw.rect(c, d.ORANGE, (36, 103, round(130 * self.car.nitro / 100), 7))
+        self.label(
+            f"G{self.car.gear}  {int(self.car.rpm)} RPM  BODY {int(self.car.damage.condition)}",
+            18,
+            d.WHITE,
+            (30, 128),
+        )
         pygame.draw.rect(c, d.CHARCOAL, (1032, 20, 228, 102))
         if self.session.mode == "drift":
             self.label("DRIFT CHALLENGE", 22, d.WHITE, (1048, 26))
@@ -306,10 +323,12 @@ class Game:
         )
         if self.race.drift.total or self.session.mode == "drift":
             self.label(
-                f"DRIFT  {self.race.drift.total}   x{self.race.drift.multiplier}",
+                f"DRIFT  {int(self.race.drift.chain * self.race.drift.multiplier)}   "
+                f"x{self.race.drift.multiplier}   BANK {self.race.drift.banked}   "
+                f"{math.degrees(self.car.slip_angle):.0f}°",
                 32,
                 d.ORANGE,
-                (36, 136),
+                (36, 164),
             )
         pygame.draw.rect(c, d.CHARCOAL, (20, 664, 1120, 36))
         b = self.bindings[0]
@@ -359,7 +378,13 @@ class Game:
             "Local Race Complete"
             if self.session.mode == "local"
             else (
-                "Test Drive Complete" if self.test_track else MODES[self.event_mode] + " Complete"
+                "Vehicle totaled"
+                if self.race.dnf
+                else (
+                    "Test Drive Complete"
+                    if self.test_track
+                    else MODES[self.event_mode] + " Complete"
+                )
             ),
             64,
             d.WHITE,
@@ -367,6 +392,17 @@ class Game:
         )
         if self.session.mode == "local":
             self.local_results()
+            return
+        if self.race.dnf:
+            self.label("DNF  /  Restart to race again", 32, d.ORANGE, (80, 175))
+            pygame.draw.line(c, d.ORANGE, (64, 136), (1208, 136), 3)
+            for i, text in enumerate(
+                ("Restart", "Track Studio" if self.test_track else "Main menu")
+            ):
+                self.label(
+                    text, 32, d.ORANGE if i == self.selected else d.MUTED, (80, 435 + i * 53)
+                )
+            self.label("Enter  Select", 22, d.MUTED, (80, 550))
             return
         if self.reward:
             self.label(f"+{self.reward} CR", 42, d.ORANGE, (1208, 61), "topright")
@@ -407,14 +443,30 @@ class Game:
     def local_results(self):
         c = self.canvas
         winner = self.session.order[0] if self.session.order else None
-        result = "Draw" if isinstance(winner, tuple) else f"Player {winner + 1} wins"
+        result = (
+            "No finishers"
+            if winner is None
+            else "Draw"
+            if isinstance(winner, tuple)
+            else f"Player {winner + 1} wins"
+        )
         self.label(result, 32, d.ORANGE, (1208, 62), "topright")
         pygame.draw.line(c, d.ORANGE, (64, 136), (1208, 136), 3)
         for i, race in enumerate(self.session.races):
             y = 185 + i * 90
-            self.label(f"Player {i + 1}  /  P{self.session.place(i)}", 32, d.WHITE, (80, y))
+            place = "DNF" if race.dnf else f"P{self.session.place(i)}"
+            self.label(f"Player {i + 1}  /  {place}", 32, d.WHITE, (80, y))
             self.label(format_time(race.elapsed), 32, d.ORANGE, (1180, y), "topright")
-            self.label(f"Best lap  {format_time(min(race.lap_times))}", 22, d.MUTED, (80, y + 40))
+            self.label(
+                "DNF"
+                if race.dnf
+                else (
+                    f"Best lap  {format_time(min(race.lap_times))}" if race.lap_times else "No lap"
+                ),
+                22,
+                d.MUTED,
+                (80, y + 40),
+            )
         for i, text in enumerate(("Restart", "Main menu")):
             self.label(text, 32, d.ORANGE if i == self.selected else d.MUTED, (80, 435 + i * 53))
         self.label("Enter  Select", 22, d.MUTED, (80, 550))
@@ -453,7 +505,9 @@ class Game:
     def make_car(self):
         spec = next(car for car in self.catalog if car.id == self.profile.active)
         build = self.profile.builds[spec.id]
-        return Car.at_start(self.track, build.tune(spec), build.appearance(spec))
+        car = Car.at_start(self.track, build.tune(spec), build.appearance(spec), VEHICLES[spec.id])
+        car.assist = self.settings.assist
+        return car
 
     def start(self):
         target = self.test_track or self.tracks[self.event_track]
@@ -572,6 +626,8 @@ class Game:
             self.settings.lighting = 1 - self.settings.lighting
         elif self.setting == 4:
             self.settings.rain = not self.settings.rain
+        elif self.setting == 6:
+            self.settings.assist = not self.settings.assist
         else:
             self.open_controls()
             return
@@ -667,9 +723,9 @@ class Game:
                 self.garage_error = self.garage.error
             elif self.screen == "settings":
                 if key in (pygame.K_UP, pygame.K_w):
-                    self.setting = (self.setting - 1) % 6
+                    self.setting = (self.setting - 1) % 7
                 elif key in (pygame.K_DOWN, pygame.K_s):
-                    self.setting = (self.setting + 1) % 6
+                    self.setting = (self.setting + 1) % 7
                 elif key in (pygame.K_RETURN, pygame.K_SPACE) and self.setting == 5:
                     self.open_controls()
                 elif key in (pygame.K_LEFT, pygame.K_a):
@@ -707,9 +763,9 @@ class Game:
                         self.profile = self.garage.profile
                         self.garage_error = self.garage.error
                     if self.screen == "settings" and 64 <= x <= 1208:
-                        for row in range(6):
-                            top = 190 + row * 88 if row < 3 else 454 + (row - 3) * 57
-                            height = 70 if row < 3 else 49
+                        for row in range(7):
+                            top = 190 + row * 88 if row < 3 else 454 + (row - 3) * 48
+                            height = 70 if row < 3 else 44
                             if top <= y < top + height:
                                 self.setting = row
                                 if row == 5:
@@ -768,7 +824,7 @@ class Game:
             finished = self.session.finished if local else self.race.finished
             if finished:
                 self.screen, self.selected = "results", 0
-                if self.test_track or local:
+                if self.test_track or local or self.race.dnf:
                     break
                 try:
                     self.record_values = save_event(

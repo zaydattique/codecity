@@ -8,6 +8,7 @@ from pygame import Vector2
 
 from gullyshift import design as d
 from gullyshift.garage import paint_shade
+from gullyshift.vehicle import damage_marks
 
 
 class Perspective:
@@ -339,6 +340,8 @@ class Perspective:
             vehicle(
                 (250, 135, 57), [(-18, -8, 10.2), (-15, -8, 10.2), (-15, 8, 10.2), (-18, 8, 10.2)]
             )
+            for color, coords in damage_marks(car.damage):
+                vehicle(color, coords)
 
         visible = list(vehicles)
         if not rear:

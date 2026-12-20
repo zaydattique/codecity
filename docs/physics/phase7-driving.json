@@ -1,0 +1,26 @@
+[
+  {
+    "entry_kmh": 60,
+    "min_kmh": 24,
+    "max_kmh": 59,
+    "sliding_frames": 17,
+    "post_release_sliding_frames": 17,
+    "totaled": false
+  },
+  {
+    "entry_kmh": 100,
+    "min_kmh": 18,
+    "max_kmh": 99,
+    "sliding_frames": 88,
+    "post_release_sliding_frames": 30,
+    "totaled": false
+  },
+  {
+    "entry_kmh": 140,
+    "min_kmh": 22,
+    "max_kmh": 139,
+    "sliding_frames": 73,
+    "post_release_sliding_frames": 30,
+    "totaled": false
+  }
+]

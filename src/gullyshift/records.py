@@ -100,6 +100,8 @@ def save_event(path: Path, legacy_path: Path, track_id: str, mode: str, race, ra
     from gullyshift.studio_data import valid_id
     from gullyshift.track import TRACK_IDS
 
+    if getattr(race, "dnf", False):
+        raise ValueError("Cannot save a DNF")
     if (
         (track_id not in TRACK_IDS and not valid_id(track_id))
         or mode not in MODE_IDS
