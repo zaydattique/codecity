@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools==75.8.2", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gullyshift"
+version = "0.1.0"
+description = "An offline urban arcade racer"
+requires-python = ">=3.12,<3.13"
+dependencies = ["pygame-ce==2.5.3"]
+
+[project.scripts]
+gullyshift = "gullyshift.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.data-files]
+"share/gullyshift/assets" = ["assets/barlow-bold.b85", "assets/OFL.txt"]
+"share/gullyshift/data" = ["data/canal_ring.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

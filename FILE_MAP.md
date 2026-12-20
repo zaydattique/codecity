@@ -1,0 +1,43 @@
+# File map
+
+## Project files
+
+- AGENTS.md contains development and verification rules.
+- README.md covers installation, controls and current capabilities.
+- PROJECT_PLAN.md defines phases and acceptance criteria.
+- PROJECT_HISTORY.md records completed work and measurements.
+- FILE_MAP.md describes the project files.
+- pyproject.toml defines the package, dependencies and tool configuration.
+- requirements-dev.txt pins test and lint tools.
+- requirements-build.txt adds the Windows packaging tool.
+- .gitignore excludes local settings, caches and build outputs.
+
+## Resources
+
+- assets/barlow-bold.b85 contains the compressed, Base85-encoded Barlow Condensed Bold font.
+- assets/OFL.txt contains the font license.
+- data/canal_ring.json defines the circuit control points, width and scenery seed.
+
+## Python package
+
+- src/gullyshift/__init__.py identifies the package.
+- src/gullyshift/__main__.py starts the game with the module command.
+- src/gullyshift/app.py owns the loop, screens, input routing and fixed-step accumulator.
+- src/gullyshift/audio.py synthesizes local sound effects.
+- src/gullyshift/config.py validates and persists settings.
+- src/gullyshift/design.py defines shared colors and display sizes.
+- src/gullyshift/illustration.py draws the original title coupe.
+- src/gullyshift/physics.py simulates the car and road collisions.
+- src/gullyshift/render.py draws cached streets, buildings, cars and the camera view.
+- src/gullyshift/resources.py locates bundled resources and loads the font.
+- src/gullyshift/track.py loads and queries road geometry.
+
+## Tools and tests
+
+- scripts/benchmark.py measures the game update and draw path.
+- scripts/build_windows.py builds the Windows executable with PyInstaller.
+- scripts/launch.py is the executable entry point.
+- tests/conftest.py configures SDL dummy devices for tests.
+- tests/test_config.py checks validation and persistence.
+- tests/test_game.py checks menu, input, resizing, pause and restart.
+- tests/test_physics.py checks movement, collisions, drift and repeatability.
