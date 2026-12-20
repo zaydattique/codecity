@@ -15,6 +15,7 @@ class Settings:
     volume: int = 65
     lighting: int = 0
     rain: bool = False
+    assist: bool = False
 
     def validate(self) -> None:
         if type(self.resolution) is not int or not 0 <= self.resolution < len(RESOLUTIONS):
@@ -25,6 +26,8 @@ class Settings:
             raise ValueError("Invalid lighting")
         if type(self.rain) is not bool:
             raise ValueError("Invalid weather")
+        if type(self.assist) is not bool:
+            raise ValueError("Invalid driving assist")
         if type(self.volume) is not int or not 0 <= self.volume <= 100:
             raise ValueError("Invalid volume")
 
@@ -47,6 +50,7 @@ def load_settings(path: Path) -> Settings:
         obj = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(obj, dict) or set(obj) not in (
             {"resolution", "quality", "volume"},
+            {"resolution", "quality", "volume", "lighting", "rain"},
             set(asdict(Settings())),
         ):
             raise ValueError("Invalid settings fields")

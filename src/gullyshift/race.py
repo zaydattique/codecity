@@ -18,14 +18,32 @@ class DriftScore:
     duration: float = 0
     grace: float = 0
     multiplier: int = 1
+    last_sign: int = 0
+    transitions: int = 0
+    since_transition: float = 0
 
-    def step(self, sliding: bool, speed: float, dt: float, impact: float = 0):
+    def step(
+        self,
+        sliding: bool,
+        speed: float,
+        dt: float,
+        impact: float = 0,
+        angle: float = 0.2,
+        forward: bool = True,
+    ):
         if impact > 35:
             self.clear_chain()
-        elif sliding:
+        elif sliding and forward and 0.10 <= abs(angle) <= 1.15:
             self.duration += dt
-            self.multiplier = min(5, 1 + int(self.duration / 1.5))
-            self.chain += speed * dt * 0.65
+            self.since_transition += dt
+            sign = 1 if angle > 0 else -1
+            if self.last_sign and sign != self.last_sign and self.since_transition >= 0.3:
+                self.transitions += 1
+                self.since_transition = 0
+            self.last_sign = sign
+            self.multiplier = min(5, 1 + int(self.duration / 1.5) + self.transitions // 2)
+            quality = min(1, abs(angle) / 0.45)
+            self.chain += speed * dt * 0.65 * quality * (1 + min(0.2, self.transitions * 0.05))
             self.grace = 0.8
         elif self.grace > 0:
             self.grace = max(0, self.grace - dt)
@@ -38,6 +56,8 @@ class DriftScore:
         self.duration = 0
         self.grace = 0
         self.multiplier = 1
+        self.last_sign = self.transitions = 0
+        self.since_transition = 0
 
     @property
     def total(self) -> int:
@@ -59,6 +79,7 @@ class Race:
     completed: int = 0
     next_gate: int = 1
     finished: bool = False
+    dnf: bool = False
     lap_times: list[float] = field(default_factory=list)
     drift: DriftScore = field(default_factory=DriftScore)
 
@@ -68,9 +89,20 @@ class Race:
     def step(self, previous: Vector2, car: Car, dt: float):
         if self.finished or self.countdown > 0:
             return
+        if car.damage.totaled:
+            self.dnf = self.finished = True
+            self.drift.clear_chain()
+            return
         self.elapsed += dt
         self.lap_elapsed += dt
-        self.drift.step(car.sliding, car.velocity.length(), dt, car.impact)
+        self.drift.step(
+            car.sliding,
+            car.velocity.length(),
+            dt,
+            car.impact,
+            car.slip_angle,
+            not car.reversing and car.velocity.dot(car.road_tangent) > 0,
+        )
         if self.time_limit is not None and self.elapsed >= self.time_limit:
             self.finished = True
             self.drift.finish()

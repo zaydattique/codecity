@@ -220,3 +220,27 @@ The 12 circuit configurations ranged from 92.53 to 220.02 FPS. The 16 local conf
 
 - Reviewed 97.64-second Windows Drift Challenge recording and baseline source at 42c751e19f2e72cc5ace6ee087f9a0da795deab7. User reports poor drift persistence, tyre sound, speed sensation, scenery authenticity and progression clarity. Sampled frames show high HUD speed with low-detail repeated roadside art and fixed chase presentation.
 - Added Phases 7–13 and detailed implementation gates to the plan, an asset register and source references. Phases 0–6 are preserved; this is a documentation-only checkpoint, not completion of Phase 7 or any later gameplay change. The recording frame rate is not game FPS and audio quality remains subject to listening on target hardware.
+
+## 2026-12-21: Phase 7
+
+- Replaced direct heading rotation with a 120 Hz force-based axle model, progressive steering and rear handbrake recovery, automatic gearing and SI speed conversion.
+- Added game-tuned FWD and RWD profiles for the existing garage IDs, wet and shoulder grip, optional stability control and bounded tyre forces.
+- Added swept contacts, persistent body and mechanical damage, visible body marks and DNF handling. DNFs cannot write records or earn credits.
+- Updated drift scoring to use slip angle, forward race direction, duration and clean transitions.
+- Preserved existing saves and tracks. The settings reader accepts earlier files without the new stability setting.
+- Passed 88 tests and Ruff lint and formatting on Linux. Tests cover handbrake release in both directions, FWD versus RWD, wet braking, reverse, collision sweeps, DNF, repeatability and half-step convergence.
+- Built and installed the v0.7.0 wheel in a fresh Linux environment using local wheels. The installed release check passed outside the source directory.
+- Generated deterministic traces, a comparison plot and a 30-second silent gameplay clip. The clip uses independent 60, 100 and 140 km/h entry speeds and a scripted controller. It includes post-release sliding at each entry speed.
+- The owner's Windows keyboard feel playtest remains open. Phase 8 has not started.
+
+### Phase 7 measurements
+
+Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. SDL dummy video and audio, 60 warmup and 300 uncapped update/draw frames per configuration, no vsync. These results do not establish Windows laptop performance.
+
+| Scenario | Resolution | Quality | FPS | Median ms | p95 ms |
+| --- | --- | --- | ---: | ---: | ---: |
+| Circuit chase | 1280 x 720 | Low | 124.52 | 7.874 | 9.150 |
+| Local chase, day | 1280 x 720 | Low | 111.66 | 8.904 | 9.424 |
+| Local chase, night rain | 1280 x 720 | Low | 99.84 | 9.916 | 10.584 |
+
+The 12 circuit configurations ranged from 84.15 to 196.11 FPS. The 16 local configurations ranged from 79.43 to 350.77 FPS. See [Phase 7 driving verification](docs/PHASE7_DRIVING_CHECK.md) for evidence and manual steps.

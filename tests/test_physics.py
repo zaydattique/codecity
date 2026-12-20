@@ -17,9 +17,10 @@ def test_acceleration_braking_and_steering():
     car = Car(Vector2(100, 0), 0)
     for _ in range(60):
         car.step(Input(throttle=1), track)
-    assert car.speed_kmh > 60
+    assert 5 < car.speed_kmh < 20
     speed = car.speed_kmh
-    car.step(Input(steer=1, brake=True), track)
+    for _ in range(4):
+        car.step(Input(steer=1, brake=True), track)
     assert car.heading > 0
     assert car.speed_kmh < speed
 
@@ -29,17 +30,19 @@ def test_collision_keeps_car_on_road():
     car = Car(Vector2(200, 67), math.pi / 2, Vector2(0, 300))
     car.step(Input(), track)
     assert track.nearest(car.position)[2] <= track.width / 2 - 12 + 1e-6
-    assert car.velocity.y < 0
+    assert car.damage.totaled
+    assert car.velocity.length() == 0
 
 
 def test_handbrake_retains_lateral_motion():
     track = straight_track()
     grip = Car(Vector2(200, 0), 0, Vector2(100, 30))
     drift = Car(Vector2(200, 0), 0, Vector2(100, 30))
-    grip.step(Input(), track)
-    drift.step(Input(handbrake=True), track)
+    for _ in range(12):
+        grip.step(Input(), track)
+        drift.step(Input(handbrake=True), track)
     assert drift.velocity.y > grip.velocity.y
-    assert drift.sliding
+    assert drift.rear_lock > 0
 
 
 def test_fixed_step_is_repeatable():

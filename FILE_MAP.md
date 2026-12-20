@@ -38,6 +38,11 @@
 - src/gullyshift/release_check.py exercises the installed or frozen game and writes a report and optional captures.
 - src/gullyshift/local.py manages two-player race clocks, contacts and results.
 - src/gullyshift/weather.py draws bounded rain and night lighting.
+- src/gullyshift/vehicle.py defines SI vehicle parameters, damage and shared body marks.
+- docs/PHASE7_DRIVING_CHECK.md explains the model, evidence and Windows playtest.
+- docs/physics/ contains the baseline and new traces, comparison plot and generated driving clip.
+- docs/ASSET_REGISTER.md records asset rights and research candidates.
+- docs/PAKISTAN_DRIVING_UPGRADE.md defines the upgrade scope and checkpoints.
 - src/gullyshift/effects.py manages bounded tyre marks, smoke and impact shake.
 - src/gullyshift/events_ui.py draws mode and track selection and event records.
 - src/gullyshift/studio_data.py validates, compiles and stores portable tracks and PNG scenery.
@@ -60,6 +65,8 @@
 - scripts/benchmark.py measures the game update and draw path.
 - scripts/benchmark_local.py measures split-screen performance across weather and quality settings.
 - scripts/benchmark_studio.py measures the editor and custom test-drive rendering.
+- scripts/physics_trace.py generates deterministic CSV traces and the comparison plot.
+- scripts/record_physics.py records the real driving checkpoint clip with ffmpeg.
 - scripts/build_windows.py builds the Windows executable with PyInstaller.
 - scripts/freeze.py builds a native executable, optionally verifies it and creates a checksummed ZIP.
 - scripts/RELEASE.txt supplies instructions bundled with the release ZIP.
@@ -72,6 +79,7 @@
 - tests/test_race.py verifies race progression, reverse, nitro, drift scoring and records.
 - tests/test_garage.py checks purchases, persistence, tuning, recovery and appearance rendering.
 - tests/test_local.py verifies independent races, bindings, weather and pause.
+- tests/test_vehicle.py verifies force dynamics, damage, DNF and surface behaviour.
 - tests/test_release.py verifies the real release check, error reporting and demo isolation.
 - tests/test_studio.py verifies editing, validation, persistence, rendering and actual test drives.
 - tests/test_sessions.py checks track geometry, autonomous races, mode rules, records and navigation.

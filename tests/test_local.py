@@ -74,7 +74,7 @@ def test_local_race_completes_with_independent_drivers():
     for race in session.races:
         race.countdown = 0
     drivers = (Driver(first, 25, 130), Driver(second, -25, 120))
-    for _ in range(120 * 180):
+    for _ in range(120 * 240):
         controls = [
             d.drive_input(track, [session.cars[1 - i]], STEP) for i, d in enumerate(drivers)
         ]

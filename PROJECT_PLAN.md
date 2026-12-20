@@ -48,9 +48,9 @@ The release builder, offline wheel check, native frozen check, screenshot captur
 
 Target 60 FPS at 1280 x 720 on an ordinary laptop. Measure actual performance before claiming the target. Software scaling and crowded scenes can increase frame time. Cache static art, clip drawing and cap particles. Track editing and shared-keyboard rollover need explicit validation. Keep the demo stable by completing each phase before the next.
 
-## Post-release upgrade: phases 7–13 (planned, not implemented)
+## Post-release upgrade: phases 7–13
 
-The 21 December owner playtest identifies quality gaps after Phase 6. Keep the completed baseline and all working modes. The next milestone is **Phase 7**, not a reset. See [Pakistan driving upgrade](docs/PAKISTAN_DRIVING_UPGRADE.md) for the evidence, detailed technical scope, source/license candidates, measurable acceptance gates and per-car checkpoints.
+The 21 December owner playtest identifies quality gaps after Phase 6. Keep the completed baseline and all working modes. Phase 7 implementation and automated checks are complete. The owner keyboard playtest remains open. Phase 8 is paused. See [Pakistan driving upgrade](docs/PAKISTAN_DRIVING_UPGRADE.md) for the evidence, detailed technical scope, source/license candidates, measurable acceptance gates and per-car checkpoints.
 
 | Phase | Deliverable | Completion gate |
 | --- | --- | --- |
