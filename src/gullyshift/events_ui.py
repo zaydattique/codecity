@@ -40,7 +40,13 @@ class EventScreen:
             self.mode = min(2, int((y - 175) // 82))
             self.focus = 0
         elif 575 <= x <= 1230 and 175 <= y < 421:
-            self.track = min(2, int((y - 175) // 82))
+            index = (self.track // 3) * 3 + min(2, int((y - 175) // 82))
+            if index < len(self.tracks):
+                self.track = index
+                self.focus = 1
+        elif len(self.tracks) > 3 and 1080 <= x <= 1230 and 125 <= y < 170:
+            page = (self.track // 3 + (1 if x > 1155 else -1)) % ((len(self.tracks) + 2) // 3)
+            self.track = page * 3
             self.focus = 1
         elif 950 <= x <= 1230 and 625 <= y <= 679:
             return True
@@ -58,12 +64,21 @@ class EventScreen:
                 pygame.draw.rect(canvas, d.PANEL, (48, y, 497, 74))
                 pygame.draw.rect(canvas, d.ORANGE, (48, y, 4 if self.focus == 0 else 2, 74))
             label(mode, 32, d.WHITE if i == self.mode else d.MUTED, (64, y + 16))
-        for i, track in enumerate(self.tracks):
+        first = (self.track // 3) * 3
+        if len(self.tracks) > 3:
+            label(
+                f"<  {self.track // 3 + 1} / {(len(self.tracks) + 2) // 3}  >",
+                22,
+                d.ORANGE,
+                (1230, 136),
+                "topright",
+            )
+        for i, track in enumerate(self.tracks[first : first + 3]):
             y = 175 + i * 82
-            if i == self.track:
+            if first + i == self.track:
                 pygame.draw.rect(canvas, d.PANEL, (575, y, 655, 74))
                 pygame.draw.rect(canvas, d.ORANGE, (575, y, 4 if self.focus == 1 else 2, 74))
-            label(track.name, 32, d.WHITE if i == self.track else d.MUTED, (591, y + 16))
+            label(track.name, 32, d.WHITE if first + i == self.track else d.MUTED, (591, y + 16))
 
         stage = pygame.Rect(48, 440, 1182, 163)
         pygame.draw.rect(canvas, d.PANEL, stage)

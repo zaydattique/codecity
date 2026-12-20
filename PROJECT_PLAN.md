@@ -28,7 +28,7 @@ Acceptance requires AI to steer, brake and recover, all three tracks to support 
 
 Build grid editing, road and scenery placement, checkpoints, undo/redo, validation, save/load, safe import/export and immediate test driving. Use the existing track data model.
 
-Acceptance requires a complete track created and driven without editing code. Limit imported image sizes and validate paths and data.
+Acceptance requires a complete track created and driven without editing code. Validate road connections, junctions, checkpoints and imported images. Store portable tracks locally and make saved tracks available in Play and Records. Test drives must not alter progression or records.
 
 ## Phase 5: Local play and polish
 

@@ -31,6 +31,9 @@
 - src/gullyshift/design.py defines shared colors and display sizes.
 - src/gullyshift/effects.py manages bounded tyre marks, smoke and impact shake.
 - src/gullyshift/events_ui.py draws mode and track selection and event records.
+- src/gullyshift/studio_data.py validates, compiles and stores portable tracks and PNG scenery.
+- src/gullyshift/studio_art.py supplies shared world-space scenery and image sprites.
+- src/gullyshift/studio_ui.py implements the grid editor, history, dialogs and tools.
 - src/gullyshift/session.py manages race modes, AI driving, traffic, contacts and position.
 - src/gullyshift/garage.py owns car specifications, tuning, purchases and profile validation.
 - src/gullyshift/garage_ui.py implements the garage controls and live preview.
@@ -46,6 +49,7 @@
 ## Tools and tests
 
 - scripts/benchmark.py measures the game update and draw path.
+- scripts/benchmark_studio.py measures the editor and custom test-drive rendering.
 - scripts/build_windows.py builds the Windows executable with PyInstaller.
 - scripts/launch.py is the executable entry point.
 - tests/conftest.py configures SDL dummy devices for tests.
@@ -54,4 +58,5 @@
 - tests/test_physics.py checks movement, collisions, drift and repeatability.
 - tests/test_race.py verifies race progression, reverse, nitro, drift scoring and records.
 - tests/test_garage.py checks purchases, persistence, tuning, recovery and appearance rendering.
+- tests/test_studio.py verifies editing, validation, persistence, rendering and actual test drives.
 - tests/test_sessions.py checks track geometry, autonomous races, mode rules, records and navigation.

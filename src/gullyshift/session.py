@@ -29,6 +29,7 @@ class Driver:
     decision: float = 0
     stuck: float = 0
     recovery: float = 0
+    along: float | None = None
 
     def drive_input(self, track: Track, others: list[Car], dt: float) -> Input:
         self.decision -= dt
@@ -46,7 +47,8 @@ class Driver:
         else:
             if self.decision <= 0:
                 self.decision = 0.05
-                along = track.progress(self.car.position)
+                along = track.progress(self.car.position, self.along)
+                self.along = along
                 lookahead = 40 + min(speed, 240) * 0.25
                 point, tangent = track.sample(along + lookahead)
                 side = Vector2(-tangent.y, tangent.x)
@@ -121,11 +123,10 @@ class Session:
         self.rank = 1
         self.rank_timer = 0.0
         if mode == "circuit":
-            for i, (lane, pace) in enumerate(((-25, 175), (25, 165), (-25, 155))):
-                pos, tangent = track.sample(-45 - i * 32)
-                side = Vector2(-tangent.y, tangent.x)
+            for i, (pos, tangent) in enumerate(track.grid_slots()):
+                lane, pace = ((-25, 175), (25, 165), (-25, 155))[i]
                 car = Car(
-                    pos + side * lane,
+                    pos,
                     math.atan2(tangent.y, tangent.x),
                     tune=Handling(acceleration=235 + i * 5, handling=1.38, grip=8),
                     appearance=Appearance(paint=i + 1, body=(i + 1) % 3, decal=i % 3),
@@ -145,9 +146,21 @@ class Session:
 
     def progress(self, race: Race, car: Car) -> float:
         segment = (race.next_gate - 1) % len(race.gates)
-        span = self.track.length / len(race.gates)
-        start = segment * span
-        offset = (self.track.progress(car.position) - start) % self.track.length
+        if self.track.gate_indices:
+            indices = self.track.gate_indices
+            start = self.track.distances[indices[segment]]
+            end = self.track.distances[indices[(segment + 1) % len(indices)]]
+            span = (end - start) % self.track.length
+        else:
+            span = self.track.length / len(race.gates)
+            start = segment * span
+        if self.track.gate_indices:
+            along = self.track.progress(
+                car.position, (start + span / 2) % self.track.length, span / 2 + 40
+            )
+        else:
+            along = self.track.progress(car.position)
+        offset = (along - start) % self.track.length
         if offset > self.track.length / 2:
             offset = 0
         return race.completed * self.track.length + start + min(span, offset)

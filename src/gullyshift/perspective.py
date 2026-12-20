@@ -147,6 +147,15 @@ class Perspective:
                         0.8,
                     )
 
+        for center, tangent in self.street.track.grid_slots():
+            side = Vector2(-tangent.y, tangent.x)
+            if not 12 < (center - origin).dot(forward) < 1500:
+                continue
+            for sign in (-1, 1):
+                edge = center + side * 13 * sign
+                a, b = edge - tangent * 20, edge + tangent * 20
+                world((175, 167, 145), [a - side, b - side, b + side, a + side], 0.9)
+
         if effects:
             for pos, angle in effects.marks:
                 end = pos - Vector2(1, 0).rotate_rad(angle) * 6
@@ -160,7 +169,7 @@ class Perspective:
             depth = (center - origin).dot(forward)
             if 0 < depth < 1700 and abs((center - origin).dot(right)) < depth * 1.2 + 180:
                 buildings.append((depth, item))
-        colors = d.CITY_PALETTES[self.street.track.id]
+        colors = d.CITY_PALETTES.get(self.street.track.id, d.CITY_PALETTES["canal_ring"])
         for _, (x, y, w, h, tall, style) in sorted(buildings, reverse=True):
             base = [Vector2(a, b) for a, b in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))]
             low = [camera_point(p, 0) for p in base]
@@ -186,7 +195,31 @@ class Perspective:
                     )
             polygon(colors[style][2], top)
 
-        for pos, tangent, side in self.lamps:
+        if self.street.track.scenery is not None:
+            from gullyshift.studio_art import scenery_faces
+
+            items = sorted(
+                self.street.track.scenery,
+                key=lambda obj: (Vector2(obj["x"], obj["y"]) - origin).dot(forward),
+                reverse=True,
+            )
+            for item in items:
+                for color, vertices in scenery_faces(item):
+                    polygon(color, [camera_point(p, z) for p, z in vertices])
+            for pos, sprite in getattr(self.street, "studio_images", ()):
+                x, depth, _ = camera_point(pos, 0)
+                if depth < near or depth > 1800:
+                    continue
+                scale = min(3, focal / depth / 4)
+                size = (
+                    max(1, round(sprite.get_width() * scale)),
+                    max(1, round(sprite.get_height() * scale)),
+                )
+                image = pygame.transform.scale(sprite, size)
+                px = round(640 + x * focal / depth)
+                py = round(horizon + height * focal / depth)
+                target.blit(image, image.get_rect(midbottom=(px, py)))
+        for pos, tangent, side in self.lamps if self.street.track.scenery is None else ():
             depth = (pos - origin).dot(forward)
             if not 15 < depth < 1000 or abs((pos - origin).dot(right)) > depth * 1.1 + 100:
                 continue

@@ -6,7 +6,7 @@ Build an offline Python arcade racer for Windows. Follow the phase acceptance cr
 
 - Python owns simulation, rendering, input and persistence. Keep simulation independent of screen layout.
 - Use fixed simulation steps and deterministic seeds. Bound frame catch-up and effects.
-- Keep track data in data and bundled assets in assets. Validate external data before use. Never execute imported data.
+- Keep bundled track data in data and bundled assets in assets. Track Studio saves validated JSON in the user data directory. Validate external data before use. Never execute imported data.
 - Use Barlow Condensed throughout. Use the palette in design.py and original vector street and car art.
 - Keep controls functional. Show errors when a file or device cannot be used.
 - Avoid gradients, glass effects, glow, generic panels, eyebrow labels, promotional filler and em dashes. Use concise game labels.
