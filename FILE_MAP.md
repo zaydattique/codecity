@@ -4,7 +4,9 @@
 
 - AGENTS.md contains development and verification rules.
 - README.md covers installation, controls and current capabilities.
-- PROJECT_PLAN.md defines phases and acceptance criteria.
+- PROJECT_PLAN.md defines completed baseline and upcoming phase acceptance criteria.
+- docs/PAKISTAN_DRIVING_UPGRADE.md records the owner playtest findings and planned Phases 7–13, including individual car/track checkpoints.
+- docs/ASSET_REGISTER.md tracks external code and asset provenance; candidates are not bundled until verified.
 - PROJECT_HISTORY.md records completed work and measurements.
 - FILE_MAP.md describes the project files.
 - pyproject.toml defines the package, dependencies and tool configuration.

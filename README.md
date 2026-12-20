@@ -2,7 +2,7 @@
 
 An offline urban arcade racer set on fictional streets inspired by Lahore. The game uses Python, Pygame CE and a cached isometric street renderer.
 
-## Current build
+## Current build (Phase 6)
 
 Phase 6 adds a standalone release builder, an offline release check and a repeatable driving demo. Local split-screen racing supports independent controls, day and night lighting, rain and sound. Track Studio creates, tests and shares local circuits. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
 
@@ -151,3 +151,7 @@ Linux can verify its own native build with `python scripts/freeze.py --verify`. 
 ## Project documents
 
 PROJECT_PLAN.md defines phase acceptance. FILE_MAP.md describes the source tree. PROJECT_HISTORY.md records completed work and test conditions.
+
+## Upcoming driving upgrade
+
+Phases 7–13 are planned after the owner playtest. They are not part of this release yet. The planned work covers more believable drift physics and damage, a higher-detail chase renderer and sound, individually authored Pakistan-relevant cars, four closed circuits inspired by Pakistani cities, clearer career credits and guided Track Studio. See [the detailed upgrade brief](docs/PAKISTAN_DRIVING_UPGRADE.md) and [project plan](PROJECT_PLAN.md). Existing install instructions and controls above describe the current build.
