@@ -13,12 +13,18 @@ class Settings:
     resolution: int = 0
     quality: int = 1
     volume: int = 65
+    lighting: int = 0
+    rain: bool = False
 
     def validate(self) -> None:
         if type(self.resolution) is not int or not 0 <= self.resolution < len(RESOLUTIONS):
             raise ValueError("Invalid resolution")
         if type(self.quality) is not int or self.quality not in (0, 1):
             raise ValueError("Invalid graphics quality")
+        if type(self.lighting) is not int or self.lighting not in (0, 1):
+            raise ValueError("Invalid lighting")
+        if type(self.rain) is not bool:
+            raise ValueError("Invalid weather")
         if type(self.volume) is not int or not 0 <= self.volume <= 100:
             raise ValueError("Invalid volume")
 
@@ -39,7 +45,10 @@ def load_settings(path: Path) -> Settings:
         if path.stat().st_size > 4096:
             raise ValueError("Settings file is too large")
         obj = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(obj, dict) or set(obj) != set(asdict(Settings())):
+        if not isinstance(obj, dict) or set(obj) not in (
+            {"resolution", "quality", "volume"},
+            set(asdict(Settings())),
+        ):
             raise ValueError("Invalid settings fields")
         settings = Settings(**obj)
         settings.validate()

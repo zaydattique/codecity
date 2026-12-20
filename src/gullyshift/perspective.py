@@ -75,6 +75,7 @@ class Perspective:
             origin = car.position - forward * distance
         right = Vector2(-forward.y, forward.x)
         focal, near = 680, 12
+        clip = target.get_clip()
         target.fill((100, 111, 109))
         pan = round((heading % math.tau) / math.tau * 1280) % 1280
         target.blit(self.skyline, (-pan, horizon - 100))
@@ -102,7 +103,7 @@ class Perspective:
             ]
             if max(p[0] for p in points) < 0 or min(p[0] for p in points) > 1280:
                 return
-            if max(p[1] for p in points) < 0 or min(p[1] for p in points) > 720:
+            if max(p[1] for p in points) < clip.top or min(p[1] for p in points) > clip.bottom:
                 return
             pygame.draw.polygon(target, color, points)
 
@@ -170,7 +171,7 @@ class Perspective:
             if 0 < depth < 1700 and abs((center - origin).dot(right)) < depth * 1.2 + 180:
                 buildings.append((depth, item))
         colors = d.CITY_PALETTES.get(self.street.track.id, d.CITY_PALETTES["canal_ring"])
-        for _, (x, y, w, h, tall, style) in sorted(buildings, reverse=True):
+        for depth, (x, y, w, h, tall, style) in sorted(buildings, reverse=True):
             base = [Vector2(a, b) for a, b in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))]
             low = [camera_point(p, 0) for p in base]
             top = [camera_point(p, tall) for p in base]
@@ -181,7 +182,11 @@ class Perspective:
                     colors[style][0] if i % 2 else colors[style][1],
                     [low[i], low[j], top[j], top[i]],
                 )
-                for k in range(1, 4) if self.street.quality else ():
+                for k in (
+                    range(1, 4)
+                    if self.street.quality and (clip.height == 720 or depth < 750)
+                    else ()
+                ):
                     a = base[i].lerp(base[j], k / 5)
                     b = base[i].lerp(base[j], (k + 0.55) / 5)
                     polygon(

@@ -47,7 +47,7 @@ class Car:
             appearance=appearance or Appearance(),
         )
 
-    def step(self, controls: Input, track: Track, dt: float = STEP) -> None:
+    def step(self, controls: Input, track: Track, dt: float = STEP, wet: bool = False) -> None:
         forward = Vector2(math.cos(self.heading), math.sin(self.heading))
         speed = self.velocity.dot(forward)
         steering = max(-1, min(1, controls.steer))
@@ -73,12 +73,12 @@ class Car:
         )
         if controls.brake:
             if longitudinal > 0:
-                longitudinal = max(0, longitudinal - self.tune.braking * dt)
+                longitudinal = max(0, longitudinal - self.tune.braking * (0.78 if wet else 1) * dt)
             elif self.reverse_hold >= 0.3:
                 longitudinal = max(-115, longitudinal - 145 * dt)
         elif throttle:
             if longitudinal < 0:
-                longitudinal = min(0, longitudinal + self.tune.braking * dt)
+                longitudinal = min(0, longitudinal + self.tune.braking * (0.78 if wet else 1) * dt)
             else:
                 longitudinal += (
                     throttle * (self.tune.acceleration + (320 if self.boosting else 0)) * dt
@@ -88,7 +88,7 @@ class Car:
         if not self.boosting and longitudinal > self.tune.top_speed:
             longitudinal = max(self.tune.top_speed, longitudinal - 500 * dt)
         grip = self.tune.grip * (1.8 / 8.5) if controls.handbrake else self.tune.grip
-        lateral *= math.exp(-grip * dt)
+        lateral *= math.exp(-grip * (0.68 if wet else 1) * dt)
         self.velocity = forward * longitudinal + side * lateral
         self.position += self.velocity * dt
         center, _, distance = track.nearest(self.position)

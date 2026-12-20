@@ -16,4 +16,5 @@ Build an offline Python arcade racer for Windows. Follow the phase acceptance cr
 - Run `python -m pytest` and `python -m ruff check .`.
 - Launch the game and inspect the menu, settings and driving at both supported sizes. SDL dummy output is useful for automated checks. Record its limitations.
 - Run `python scripts/benchmark.py --headless --frames 300` for comparable measurements. Record hardware and conditions.
+- For local racing changes, run `python scripts/benchmark_local.py --headless --frames 300` and record weather and quality conditions.
 - Update PROJECT_HISTORY.md and FILE_MAP.md with verified work. Never claim untested features or Windows builds have passed.

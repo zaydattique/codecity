@@ -152,3 +152,42 @@ The Studio benchmark uses high quality, 26 markets and a route-following test dr
 | 960 x 540 | Test Drive | 397.28 | 2.349 | 3.389 |
 
 Repeat with `python scripts/benchmark.py --headless --frames 300` and `python scripts/benchmark_studio.py --headless --frames 300`.
+
+
+## 2026-12-21: Phase 5
+
+- Added Local Race with two independent cars, split views, shared contacts, separate lap clocks and finish results.
+- Added persistent, independently remappable keyboard controls for both players.
+- Added day and night lighting, rain, reduced wet grip and braking, and bounded rain effects.
+- Added speed-sensitive engine tones, tyre, impact, nitro and rain sounds with separate playback channels.
+- Passed 72 tests and Ruff lint and formatting on Linux. Two route-following drivers completed a real three-lap local race. Tests cover simultaneous finishes, pause, camera separation, wet physics and control persistence.
+- Built and installed a fresh wheel. SDL dummy launch and installed wet-night split-screen rendering passed. Reviewed split-screen and controls at 960 x 540 and split-screen at 1280 x 720.
+- Native Windows keyboard rollover, audible output and laptop performance remain unverified.
+
+### Phase 5 performance
+
+Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. SDL dummy video and audio, 60 warmup frames and 300 uncapped update/draw frames per setting. Split-screen measurements use two route-following test drivers with audio muted. No vsync requested. These are headless measurements, not a laptop performance guarantee.
+
+| Resolution | Quality | Weather | Camera | FPS | Median ms | p95 ms |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| 1280 x 720 | High | Day dry | Isometric | 335.79 | 2.935 | 3.445 |
+| 1280 x 720 | High | Day dry | Chase | 79.50 | 12.269 | 15.271 |
+| 1280 x 720 | High | Night rain | Isometric | 268.97 | 3.619 | 4.251 |
+| 1280 x 720 | High | Night rain | Chase | 74.45 | 13.194 | 14.918 |
+| 960 x 540 | High | Day dry | Isometric | 280.95 | 3.450 | 4.142 |
+| 960 x 540 | High | Day dry | Chase | 69.59 | 13.473 | 20.841 |
+| 960 x 540 | High | Night rain | Isometric | 202.06 | 4.724 | 6.132 |
+| 960 x 540 | High | Night rain | Chase | 64.49 | 15.099 | 18.754 |
+| 1280 x 720 | Low | Day dry | Isometric | 340.61 | 2.844 | 3.534 |
+| 1280 x 720 | Low | Day dry | Chase | 92.01 | 10.713 | 13.431 |
+| 1280 x 720 | Low | Night rain | Isometric | 273.17 | 3.608 | 4.221 |
+| 1280 x 720 | Low | Night rain | Chase | 87.78 | 11.304 | 13.280 |
+| 960 x 540 | Low | Day dry | Isometric | 242.24 | 3.917 | 5.325 |
+| 960 x 540 | Low | Day dry | Chase | 85.95 | 11.546 | 13.694 |
+| 960 x 540 | Low | Night rain | Isometric | 215.57 | 4.511 | 5.606 |
+| 960 x 540 | Low | Night rain | Chase | 81.22 | 12.066 | 15.387 |
+
+
+The standard circuit benchmark also passed with three rivals and four traffic cars. Its measured throughput ranged from 87.06 to 217.45 FPS across its 12 configurations.
+
+Repeat with `python scripts/benchmark_local.py --headless --frames 300` and `python scripts/benchmark.py --headless --frames 300`.
