@@ -214,3 +214,9 @@ Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. 
 | Local chase, night rain | 1280 x 720 | Low | 89.11 | 10.864 | 13.043 |
 
 The 12 circuit configurations ranged from 92.53 to 220.02 FPS. The 16 local configurations ranged from 67.01 to 361.17 FPS. Repeat with the benchmark commands above.
+
+
+## 2026-12-21: post-release playtest and planning checkpoint
+
+- Reviewed 97.64-second Windows Drift Challenge recording and baseline source at 42c751e19f2e72cc5ace6ee087f9a0da795deab7. User reports poor drift persistence, tyre sound, speed sensation, scenery authenticity and progression clarity. Sampled frames show high HUD speed with low-detail repeated roadside art and fixed chase presentation.
+- Added Phases 7–13 and detailed implementation gates to the plan, an asset register and source references. Phases 0–6 are preserved; this is a documentation-only checkpoint, not completion of Phase 7 or any later gameplay change. The recording frame rate is not game FPS and audio quality remains subject to listening on target hardware.

@@ -19,3 +19,10 @@ Build an offline Python arcade racer for Windows. Follow the phase acceptance cr
 - For local racing changes, run `python scripts/benchmark_local.py --headless --frames 300` and record weather and quality conditions.
 - Update PROJECT_HISTORY.md and FILE_MAP.md with verified work. Never claim untested features or Windows builds have passed.
 - Run the isolated release check after packaging. Capture screenshots from the running game only. Keep Windows runner results separate from headless Linux measurements.
+
+## Phase 7 onwards
+
+- Read docs/PAKISTAN_DRIVING_UPGRADE.md and the updated PROJECT_PLAN.md before implementation; the latest brief supersedes the original fictional roster and isometric-only visual direction. Retain single font, existing game identity and offline Python ownership.
+- Treat driving quality, audio, car identity and native frame times as acceptance, not just unit tests. Preserve the existing release and migrate saves without resetting balances, unlocks, records or custom tracks. Each car and city checkpoint requires its own measured validation.
+- Keep licensed asset/source register current. Use only verified, redistributable assets or original work; no ripped files. Do not treat educational use as blanket permission. Record only actual completed work in PROJECT_HISTORY.md; never publish private reference recordings.
+- Start with Phase 7; use the exact gate and one phase at a time. Do not claim implementation or hardware validation from a design document.
