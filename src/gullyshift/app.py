@@ -4,6 +4,7 @@ import argparse
 import copy
 import math
 import sys
+import tempfile
 from dataclasses import replace
 from pathlib import Path
 
@@ -819,8 +820,22 @@ def main():
     parser = argparse.ArgumentParser(description="GULLYSHIFT: Drift League")
     parser.add_argument("--settings", type=Path, default=None, help="Settings file path")
     parser.add_argument("--frames", type=int, default=0, help="Exit after this many frames")
+    parser.add_argument(
+        "--demo", action="store_true", help="Run the isolated driving demonstration"
+    )
+    parser.add_argument(
+        "--release-check", type=Path, help="Run release checks and write a JSON report"
+    )
+    parser.add_argument("--capture-dir", type=Path, help="Save release-check screenshots here")
     args = parser.parse_args()
-    path = args.settings or settings_path()
+    if args.capture_dir and not args.release_check:
+        parser.error("--capture-dir requires --release-check")
+    if args.release_check:
+        from gullyshift.release_check import run_check
+
+        raise SystemExit(0 if run_check(args.release_check, args.capture_dir) else 1)
+    temporary = tempfile.TemporaryDirectory(prefix="gullyshift-demo-") if args.demo else None
+    path = Path(temporary.name) / "settings.json" if temporary else args.settings or settings_path()
     pygame.display.init()
     pygame.font.init()
     try:
@@ -831,25 +846,43 @@ def main():
         print(warning, file=sys.stderr)
     game = Game(settings, path)
     game.message = warning
+    demo = None
+    if args.demo:
+        from gullyshift.demo import Demo
+
+        demo = Demo(game)
     clock = pygame.time.Clock()
     frames = 0
     try:
         while game.running:
             elapsed = clock.tick(60) / 1000
             for event in pygame.event.get():
-                game.event(event)
+                if demo:
+                    if event.type == pygame.QUIT or (
+                        event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
+                    ):
+                        game.running = False
+                else:
+                    game.event(event)
             local = game.screen == "drive" and game.session.mode == "local"
-            game.update(
-                elapsed,
-                keyboard_input(game.bindings, single=not local),
-                keyboard_input(game.bindings, 1, single=False) if local else Input(),
-            )
+            if demo:
+                demo.update(elapsed)
+                if demo.done:
+                    game.running = False
+            else:
+                game.update(
+                    elapsed,
+                    keyboard_input(game.bindings, single=not local),
+                    keyboard_input(game.bindings, 1, single=False) if local else Input(),
+                )
             game.draw()
             frames += 1
             if args.frames > 0 and frames >= args.frames:
                 break
     finally:
         pygame.quit()
+        if temporary:
+            temporary.cleanup()
 
 
 if __name__ == "__main__":
