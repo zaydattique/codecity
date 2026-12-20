@@ -165,6 +165,7 @@ class Street:
                         rng.randrange(3),
                     )
                 )
+        self.buildings = buildings
         for x, y, w, h, height, style in sorted(buildings, key=lambda v: v[0] + v[1]):
             self._building(x, y, w, h, height, style)
 
@@ -291,18 +292,61 @@ def draw_car(surface, center: Vector2, heading: float, scale: float = 1.0):
             polygon(surface, color, rim)
 
 
+def draw_gate(target, street: Street, gate, offset: Vector2):
+    side = Vector2(-gate.direction.y, gate.direction.x) * gate.half_width
+    a = street.point(gate.center - side) - offset
+    b = street.point(gate.center + side) - offset
+    pygame.draw.line(target, d.ORANGE, a, b, 3)
+    for p in (a, b):
+        pygame.draw.line(target, d.CHARCOAL, p, p + Vector2(0, -19), 5)
+        pygame.draw.line(target, d.ORANGE, p + Vector2(0, -13), p + Vector2(0, -19), 4)
+
+
 class Camera:
+    MODES = ("Isometric", "Chase", "Close")
+
     def __init__(self, street: Street, car: Car):
+        from gullyshift.perspective import Perspective
+
         self.street = street
         self.center = street.point(car.position)
+        self.heading = car.heading
+        self.mode = 0
+        self.perspective = Perspective(street)
+
+    def cycle(self):
+        self.mode = (self.mode + 1) % len(self.MODES)
 
     def follow(self, car: Car, dt: float):
         target = self.street.point(car.position)
         self.center = self.center.lerp(target, 1 - math.exp(-7 * dt))
+        delta = math.atan2(
+            math.sin(car.heading - self.heading), math.cos(car.heading - self.heading)
+        )
+        self.heading += delta * (1 - math.exp(-8 * dt))
 
-    def render(self, target: pygame.Surface, car: Car):
-        # The source rectangle is clipped by SDL without scaling the world each frame.
+    def render(self, target: pygame.Surface, car: Car, gate=None, rear=False, effects=None):
+        if self.mode or rear:
+            self.perspective.render(target, car, self.heading, self.mode, rear, gate, effects)
+            return
+        # SDL clips the cached world to the target surface.
         x, y = round(self.center.x - 640), round(self.center.y - 420)
+        if effects and effects.shake:
+            x += round(math.sin(effects.shake * 170) * effects.shake * 18)
+            y += round(math.cos(effects.shake * 130) * effects.shake * 12)
         target.fill(d.GROUND)
         target.blit(self.street.surface, (-x, -y))
+        if effects:
+            for pos, heading in effects.marks:
+                a = self.street.point(pos) - Vector2(x, y)
+                b = self.street.point(pos - Vector2(1, 0).rotate_rad(heading) * 6) - Vector2(x, y)
+                if -15 < a.x < 1295 and -15 < a.y < 735:
+                    pygame.draw.line(target, (40, 44, 44), a, b, 2)
+        if gate is not None:
+            draw_gate(target, self.street, gate, Vector2(x, y))
         draw_car(target, self.street.point(car.position) - Vector2(x, y), car.heading, 1.35)
+        if effects:
+            for puff in effects.puffs:
+                p = self.street.point(puff.position) - Vector2(x, y) - Vector2(0, puff.age * 12)
+                if -12 < p.x < 1292 and -12 < p.y < 732:
+                    pygame.draw.circle(target, (122, 124, 116), p, max(1, round(2 + puff.age * 9)))

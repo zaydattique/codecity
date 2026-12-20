@@ -33,30 +33,35 @@ def main():
         for quality in (1, 0):
             for resolution in (0, 1):
                 game = Game(Settings(resolution, quality, 0), Path("unused-settings.json"))
-                game.start()
-                for _ in range(60):
-                    game.update(1 / 60, Input(throttle=1))
-                    game.draw()
-                times = []
-                for frame in range(args.frames):
-                    start = time.perf_counter()
-                    # Repeat the straight launch and reset before reaching the first turn.
-                    if frame % 180 == 0:
-                        game.start()
-                    game.update(1 / 60, Input(throttle=1))
-                    game.draw()
-                    times.append((time.perf_counter() - start) * 1000)
-                ordered = sorted(times)
-                results.append(
-                    {
-                        "resolution": [game.window.get_width(), game.window.get_height()],
-                        "quality": ("Low", "High")[quality],
-                        "frames": args.frames,
-                        "fps": round(1000 / statistics.mean(times), 2),
-                        "median_ms": round(statistics.median(times), 3),
-                        "p95_ms": round(ordered[round(0.95 * (len(ordered) - 1))], 3),
-                    }
-                )
+                for mode in range(3):
+                    game.start()
+                    game.race.countdown = 0
+                    game.camera.mode = mode
+                    for _ in range(60):
+                        game.update(1 / 60, Input(throttle=1))
+                        game.draw()
+                    times = []
+                    for frame in range(args.frames):
+                        start = time.perf_counter()
+                        if frame % 180 == 0:
+                            game.start()
+                            game.race.countdown = 0
+                            game.camera.mode = mode
+                        game.update(1 / 60, Input(throttle=1))
+                        game.draw()
+                        times.append((time.perf_counter() - start) * 1000)
+                    ordered = sorted(times)
+                    results.append(
+                        {
+                            "resolution": [game.window.get_width(), game.window.get_height()],
+                            "quality": ("Low", "High")[quality],
+                            "camera": game.camera.MODES[mode],
+                            "frames": args.frames,
+                            "fps": round(1000 / statistics.mean(times), 2),
+                            "median_ms": round(statistics.median(times), 3),
+                            "p95_ms": round(ordered[round(0.95 * (len(ordered) - 1))], 3),
+                        }
+                    )
     finally:
         pygame.quit()
     cpu = platform.processor()

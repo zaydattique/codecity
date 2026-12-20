@@ -1,6 +1,7 @@
 """Game loop, input routing and screen composition."""
 
 import argparse
+import math
 import sys
 from pathlib import Path
 
@@ -10,8 +11,11 @@ from pygame import Vector2
 from gullyshift import design as d
 from gullyshift.audio import Audio
 from gullyshift.config import Settings, load_settings, save_settings, settings_path
+from gullyshift.effects import Effects
 from gullyshift.illustration import coupe_art
 from gullyshift.physics import STEP, Car, Input
+from gullyshift.race import LAPS, Race, format_time
+from gullyshift.records import save_result
 from gullyshift.render import Camera, Street
 from gullyshift.resources import load_font
 from gullyshift.track import load_track
@@ -30,6 +34,11 @@ class Game:
         self.street = Street(self.track, settings.quality)
         self.car = Car.at_start(self.track)
         self.camera = Camera(self.street, self.car)
+        self.race = Race(self.track)
+        self.effects = Effects(settings.quality)
+        self.rear = False
+        self.result_message = ""
+        self.record_values = {}
         self.screen = "menu"
         self.selected = 0
         self.setting = 0
@@ -113,20 +122,50 @@ class Game:
 
     def driving(self):
         c = self.canvas
-        self.camera.render(c, self.car)
-        pygame.draw.rect(c, d.CHARCOAL, (20, 20, 156, 84))
-        pygame.draw.rect(c, d.ORANGE, (20, 20, 4, 84))
+        gate = self.race.gates[self.race.next_gate] if not self.race.finished else None
+        self.camera.render(c, self.car, gate, self.rear and self.screen == "drive", self.effects)
+        pygame.draw.rect(c, d.CHARCOAL, (20, 20, 166, 102))
+        pygame.draw.rect(c, d.ORANGE, (20, 20, 4, 102))
         self.label(str(self.car.speed_kmh), 42, d.WHITE, (35, 24))
-        self.label("KM/H", 18, d.MUTED, (36, 76))
-        if self.car.sliding:
-            self.label("DRIFT", 26, d.ORANGE, (36, 112))
-        pygame.draw.rect(c, d.CHARCOAL, (20, 664, 665, 36))
+        self.label("REVERSE" if self.car.reversing else "KM/H", 18, d.MUTED, (36, 76))
+        self.label("NITRO", 18, d.ORANGE if self.car.boosting else d.MUTED, (165, 76), "topright")
+        pygame.draw.rect(c, d.LINE, (36, 103, 130, 7))
+        pygame.draw.rect(c, d.ORANGE, (36, 103, round(130 * self.car.nitro / 100), 7))
+        pygame.draw.rect(c, d.CHARCOAL, (1032, 20, 228, 102))
+        self.label(f"LAP {self.race.lap} / {LAPS}", 26, d.WHITE, (1048, 26))
+        self.label(format_time(self.race.lap_elapsed), 32, d.ORANGE, (1048, 58))
         self.label(
-            "W / S  Drive / Brake     A / D  Steer     Space  Handbrake     Esc  Pause",
+            f"CP {(self.race.next_gate - 1) % len(self.race.gates)} / {len(self.race.gates) - 1}",
+            18,
+            d.MUTED,
+            (1048, 97),
+        )
+        if self.race.drift.total:
+            self.label(
+                f"DRIFT  {self.race.drift.total}   x{self.race.drift.multiplier}",
+                32,
+                d.ORANGE,
+                (36, 136),
+            )
+        pygame.draw.rect(c, d.CHARCOAL, (20, 664, 1120, 36))
+        self.label(
+            "W / S  Drive / Reverse     A / D  Steer     Space  Drift     "
+            "Shift  Nitro     C  Camera     V  Rear     Esc  Pause",
             18,
             d.WHITE,
             (30, 670),
         )
+        self.label(
+            "Rear" if self.rear else Camera.MODES[self.camera.mode],
+            22,
+            d.WHITE,
+            (1248, 669),
+            "topright",
+        )
+        if self.race.countdown > 0:
+            self.label(str(math.ceil(self.race.countdown)), 78, d.WHITE, (640, 260), "center")
+        elif self.race.elapsed < 0.7:
+            self.label("GO", 78, d.ORANGE, (640, 260), "center")
         if self.screen == "pause":
             pygame.draw.rect(c, d.CHARCOAL, (420, 208, 440, 300))
             pygame.draw.rect(c, d.ORANGE, (420, 208, 5, 300))
@@ -134,12 +173,39 @@ class Game:
             for i, text in enumerate(("Resume", "Restart", "Main menu")):
                 color = d.ORANGE if i == self.selected else d.MUTED
                 self.label(text, 32, color, (460, 312 + i * 52))
+            self.label("Enter  Select", 18, d.MUTED, (460, 478))
+
+    def results(self):
+        c = self.canvas
+        c.fill(d.CHARCOAL)
+        self.label("Circuit Complete", 64, d.WHITE, (64, 45))
+        pygame.draw.line(c, d.ORANGE, (64, 136), (1208, 136), 3)
+        rows = [
+            ("Total time", format_time(self.race.elapsed)),
+            ("Best lap", format_time(min(self.race.lap_times))),
+            ("Drift score", str(self.race.drift.total)),
+        ]
+        for i, (name, value) in enumerate(rows):
+            self.label(name, 32, d.MUTED, (80, 175 + i * 63))
+            self.label(value, 32, d.WHITE, (1180, 175 + i * 63), "topright")
+        if self.record_values:
+            self.label("Personal best lap", 26, d.MUTED, (80, 363))
+            self.label(
+                format_time(self.record_values["best_lap"]), 26, d.ORANGE, (1180, 363), "topright"
+            )
+        for i, text in enumerate(("Restart", "Main menu")):
+            self.label(text, 32, d.ORANGE if i == self.selected else d.MUTED, (80, 435 + i * 53))
+        self.label("Enter  Select", 22, d.MUTED, (80, 550))
+        if self.result_message:
+            self.label(self.result_message, 22, d.ORANGE, (80, 610))
 
     def draw(self):
         if self.screen == "menu":
             self.menu()
         elif self.screen == "settings":
             self.settings_screen()
+        elif self.screen == "results":
+            self.results()
         else:
             self.driving()
         width, height = self.window.get_size()
@@ -157,6 +223,11 @@ class Game:
     def start(self):
         self.car = Car.at_start(self.track)
         self.camera = Camera(self.street, self.car)
+        self.race = Race(self.track)
+        self.effects = Effects(self.settings.quality)
+        self.rear = False
+        self.result_message = ""
+        self.record_values = {}
         self.accumulator = 0
         self.screen = "drive"
         self.selected = 0
@@ -170,6 +241,11 @@ class Game:
                 self.screen, self.setting = "settings", 0
             else:
                 self.running = False
+        elif self.screen == "results":
+            if self.selected == 0:
+                self.start()
+            else:
+                self.screen, self.selected = "menu", 0
         elif self.screen == "pause":
             if self.selected == 0:
                 self.screen = "drive"
@@ -201,6 +277,7 @@ class Game:
         if old.quality != self.settings.quality:
             self.street = Street(self.track, self.settings.quality)
             self.camera = Camera(self.street, self.car)
+            self.effects = Effects(self.settings.quality)
             self.hero = self._hero_scene()
         self.audio.set_volume(self.settings.volume)
         self.audio.select()
@@ -215,15 +292,16 @@ class Game:
                     self.screen, self.selected = "pause", 0
                 elif self.screen == "pause":
                     self.screen = "drive"
-                elif self.screen == "settings":
+                elif self.screen in ("settings", "results"):
                     self.screen, self.selected = "menu", 0
                 else:
                     self.running = False
-            elif self.screen in ("menu", "pause"):
+            elif self.screen in ("menu", "pause", "results"):
+                count = 2 if self.screen == "results" else 3
                 if key in (pygame.K_UP, pygame.K_w):
-                    self.selected = (self.selected - 1) % 3
+                    self.selected = (self.selected - 1) % count
                 elif key in (pygame.K_DOWN, pygame.K_s):
-                    self.selected = (self.selected + 1) % 3
+                    self.selected = (self.selected + 1) % count
                 elif key in (pygame.K_RETURN, pygame.K_SPACE):
                     self.activate()
             elif self.screen == "settings":
@@ -235,10 +313,15 @@ class Game:
                     self.change_setting(-1)
                 elif key in (pygame.K_RIGHT, pygame.K_d):
                     self.change_setting(1)
-            elif self.screen == "drive" and key == pygame.K_r:
-                self.start()
+            elif self.screen == "drive":
+                if key == pygame.K_r:
+                    self.start()
+                elif key == pygame.K_c:
+                    self.camera.cycle()
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if self.screen in ("menu", "settings") and hasattr(self, "viewport"):
+            if self.screen in ("menu", "settings", "pause", "results") and hasattr(
+                self, "viewport"
+            ):
                 x, y = event.pos
                 if self.viewport.collidepoint(x, y):
                     x = (x - self.viewport.x) * 1280 / self.viewport.width
@@ -251,6 +334,12 @@ class Game:
                                 self.change_setting(1)
                             elif x >= 1080:
                                 self.change_setting(-1)
+                    if self.screen == "pause" and 450 <= x <= 840 and 310 <= y < 468:
+                        self.selected = min(2, int((y - 310) // 52))
+                        self.activate()
+                    if self.screen == "results" and 70 <= x <= 360 and 435 <= y < 541:
+                        self.selected = min(1, int((y - 435) // 53))
+                        self.activate()
                     if self.screen == "menu" and 40 <= x <= 400:
                         for i in range(3):
                             if 258 + i * 74 <= y <= 318 + i * 74:
@@ -263,12 +352,28 @@ class Game:
             self.accumulator = 0
             self.audio.update_engine(0, False)
             return
+        self.rear = controls.rear
         self.accumulator += min(max(elapsed, 0), 0.1)
         while self.accumulator >= STEP:
-            self.car.step(controls, self.track)
-            self.camera.follow(self.car, STEP)
             self.accumulator -= STEP
-        self.audio.update_engine(self.car.velocity.length(), True)
+            if self.race.countdown > 0:
+                self.race.countdown = max(0, self.race.countdown - STEP)
+                continue
+            previous = self.car.position.copy()
+            self.car.step(controls, self.track)
+            self.effects.step(self.car, STEP)
+            self.camera.follow(self.car, STEP)
+            self.race.step(previous, self.car, STEP)
+            if self.race.finished:
+                self.screen, self.selected = "results", 0
+                try:
+                    self.record_values = save_result(self.path.with_name("records.json"), self.race)
+                except (OSError, ValueError) as exc:
+                    self.result_message = f"Could not save records: {exc}"
+                break
+        self.audio.update_engine(
+            self.car.velocity.length(), self.race.countdown <= 0 and self.screen == "drive"
+        )
 
 
 def keyboard_input() -> Input:
@@ -279,6 +384,8 @@ def keyboard_input() -> Input:
         - float(keys[pygame.K_a] or keys[pygame.K_LEFT]),
         bool(keys[pygame.K_s] or keys[pygame.K_DOWN]),
         bool(keys[pygame.K_SPACE]),
+        bool(keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]),
+        bool(keys[pygame.K_v]),
     )
 
 
