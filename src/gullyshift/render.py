@@ -439,6 +439,7 @@ class Camera:
         self.street = street
         self.center = street.point(car.position)
         self.heading = car.heading
+        self.position = car.position.copy()
         self.mode = 1
         self.perspective = Perspective(street)
 
@@ -447,6 +448,7 @@ class Camera:
 
     def follow(self, car: Car, dt: float):
         target = self.street.point(car.position)
+        self.position = self.position.lerp(car.position, 1 - math.exp(-10 * dt))
         self.center = self.center.lerp(target, 1 - math.exp(-7 * dt))
         delta = math.atan2(
             math.sin(car.heading - self.heading), math.cos(car.heading - self.heading)
@@ -458,7 +460,7 @@ class Camera:
     ):
         if self.mode or rear:
             self.perspective.render(
-                target, car, self.heading, self.mode, rear, gate, effects, vehicles
+                target, car, self.heading, self.mode, rear, gate, effects, vehicles, self.position
             )
             return
         # SDL clips the cached world to the target surface.

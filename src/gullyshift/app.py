@@ -19,7 +19,6 @@ from gullyshift.effects import Effects
 from gullyshift.events_ui import EventScreen
 from gullyshift.garage import Profile, load_catalog, load_profile, save_profile
 from gullyshift.garage_ui import GarageScreen
-from gullyshift.illustration import coupe_art
 from gullyshift.local import LocalSession
 from gullyshift.physics import STEP, Car, Input
 from gullyshift.race import Race, format_time
@@ -87,6 +86,8 @@ class Game:
         self.camera = Camera(self.street, self.car)
         self.race = Race(self.track)
         self.effects = Effects(settings.quality)
+        self.route_key = None
+        self.route_image = None
         self.rear = False
         self.result_message = ""
         self.record_values = {}
@@ -97,8 +98,6 @@ class Game:
         self.accumulator = 0.0
         self.message = ""
         self.hero = self._hero_scene()
-        self.title_art = pygame.Surface((530, 250), pygame.SRCALPHA)
-        coupe_art(self.title_art, (0, 0))
 
     def refresh_tracks(self):
         docs, self.track_errors = saved_tracks(self.track_directory)
@@ -107,11 +106,12 @@ class Game:
             self.event_track = 0
 
     def _hero_scene(self):
-        # A cropped view of the actual street, composed for the title screen.
-        center = self.street.point(Vector2(750, 690))
-        rect = pygame.Rect(round(center.x - 760), round(center.y - 550), 1520, 1100)
-        crop = self.street.surface.subsurface(rect)
-        return pygame.transform.smoothscale(crop, (840, 608))
+        # Render the same world and vehicle used in driving.
+        scene = pygame.Surface(d.SIZE).convert()
+        camera = Camera(self.street, self.car)
+        camera.mode = 2
+        camera.render(scene, self.car)
+        return pygame.transform.smoothscale(scene, (840, 608))
 
     def label(self, text, size, color, pos, align="topleft"):
         image = self.fonts[size].render(text, True, color)
@@ -121,8 +121,6 @@ class Game:
         c = self.canvas
         c.fill(d.CHARCOAL)
         c.blit(self.hero, (440, 24))
-        # Hero coupe sits over the street artwork.
-        c.blit(self.title_art, (731, 352))
         pygame.draw.rect(c, d.CHARCOAL, (0, 0, 440, 720))
         pygame.draw.rect(c, d.ORANGE, (48, 54, 38, 7))
         self.label("GULLYSHIFT", 78, d.WHITE, (45, 75))
@@ -268,6 +266,31 @@ class Game:
         if self.screen == "pause":
             self.draw_pause()
 
+    def route_map(self, canvas):
+        key = self.track.id
+        if self.route_key != key:
+            self.route_key = key
+            path = self.track.path
+            left = min(p.x for p in path)
+            top = min(p.y for p in path)
+            width = max(p.x for p in path) - left
+            height = max(p.y for p in path) - top
+            scale = min(132 / max(width, 1), 100 / max(height, 1))
+            self.route_transform = (left, top, scale)
+            self.route_image = pygame.Surface((152, 120))
+            self.route_image.fill(d.CHARCOAL)
+            points = [(10 + (p.x - left) * scale, 10 + (p.y - top) * scale) for p in path]
+            pygame.draw.lines(self.route_image, d.MUTED, True, points, 3)
+        canvas.blit(self.route_image, (1108, 530))
+        left, top, scale = self.route_transform
+        p = self.car.position
+        pygame.draw.circle(
+            canvas,
+            d.ORANGE,
+            (round(1118 + (p.x - left) * scale), round(540 + (p.y - top) * scale)),
+            4,
+        )
+
     def driving(self):
         if self.session.mode == "local":
             self.local_driving()
@@ -321,6 +344,11 @@ class Game:
             d.MUTED,
             (1048, 97),
         )
+        # RPM segments remain readable at both supported resolutions.
+        for i in range(16):
+            color = d.ORANGE if i / 16 < self.car.rpm / 6800 else d.LINE
+            pygame.draw.rect(c, color, (30 + i * 9, 151, 7, 4))
+        self.route_map(c)
         if self.race.drift.total or self.session.mode == "drift":
             self.label(
                 f"DRIFT  {int(self.race.drift.chain * self.race.drift.multiplier)}   "

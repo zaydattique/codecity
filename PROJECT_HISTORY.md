@@ -252,3 +252,10 @@ The 12 circuit configurations ranged from 84.15 to 196.11 FPS. The 16 local conf
 - Added bounded impact debris and camera shake, more visible front damage, distinct cabin silhouettes and a speed-responsive chase lens. Chase is now the default camera.
 - Replaced speed-bucket engine tones with RPM-based firing bands and the white-noise tyre loop with a tonal friction loop.
 - Native listening, driving feel and laptop performance still need verification. These changes do not complete the Phase 8–13 acceptance gates.
+
+## 2026-12-21: Phase 8 visual and audio slice
+
+- Added shared original body meshes for the chase, title and garage, fixed road wear, cached foliage, damped camera position, and a HUD route map and RPM bar.
+- Added RPM-band audio crossfades, throttle load, slip-based tyre gain and surface ambience.
+- Captured actual day, night rain and close chase frames in docs/visual. The before capture uses main at 913b284cf2c5f772a15e8937d07d3de58e21e75c.
+- Native laptop performance, sound, course duration and the ModernGL comparison remain unverified. See docs/PHASE8_VISUAL_AUDIO.md. Phase 9 has not started.

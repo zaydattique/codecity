@@ -85,3 +85,7 @@
 - tests/test_sessions.py checks track geometry, autonomous races, mode rules, records and navigation.
 
 - `tests/test_feedback.py` verifies persistent damage and bounded impact feedback.
+- `src/gullyshift/car_mesh.py` supplies cached original vehicle faces for driving and garage previews.
+- `scripts/capture_slice.py` captures a deterministic in-game frame.
+- `docs/visual/` contains actual before and after gameplay frames.
+- `docs/PHASE8_VISUAL_AUDIO.md` records the slice and outstanding acceptance checks.

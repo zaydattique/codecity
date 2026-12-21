@@ -7,6 +7,7 @@ import pygame
 from pygame import Vector2
 
 from gullyshift import design as d
+from gullyshift.car_mesh import body_mesh
 from gullyshift.garage import (
     DECALS,
     MAX_LEVEL,
@@ -18,7 +19,6 @@ from gullyshift.garage import (
     Build,
     save_profile,
 )
-from gullyshift.render import draw_car
 
 CATEGORIES = ("Paint", "Wheels", "Decals", "Upgrades")
 OPTIONS = (PAINT_NAMES, WHEELS, DECALS, UPGRADES)
@@ -174,7 +174,24 @@ class GarageScreen:
         key = (appearance, round(self.angle, 3))
         if key != self.preview_key:
             image = pygame.Surface((800, 500), pygame.SRCALPHA)
-            draw_car(image, Vector2(400, 300), self.angle, 6.3, appearance)
+            forward = Vector2(1, 0).rotate_rad(self.angle)
+            side = Vector2(-forward.y, forward.x)
+            faces = []
+            for color, vertices in body_mesh(appearance):
+                points = []
+                depths = []
+                for x, y, z in vertices:
+                    p = forward * x + side * y
+                    points.append(
+                        (
+                            400 + (0.90 * p.x - 0.65 * p.y) * 9,
+                            270 + (0.42 * p.x + 0.55 * p.y - z) * 9,
+                        )
+                    )
+                    depths.append(p.x + p.y + z * 0.8)
+                faces.append((sum(depths) / len(depths), color, points))
+            for _, color, points in sorted(faces, key=lambda item: item[0]):
+                pygame.draw.polygon(image, color, points)
             image = image.subsurface(image.get_bounding_rect()).copy()
             scale = min(700 / image.get_width(), 225 / image.get_height())
             size = (
@@ -210,7 +227,7 @@ class GarageScreen:
         tune = self.build.tune(self.spec)
         stats = (
             ("Acceleration", tune.acceleration, 360),
-            ("Top speed", tune.top_speed * 0.64, 400),
+            ("Top speed", tune.top_speed * 0.1 * 3.6, 400),
             ("Handling", tune.handling, 2),
             ("Braking", tune.braking, 500),
             ("Grip", tune.grip, 13),

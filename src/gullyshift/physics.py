@@ -56,6 +56,7 @@ class Car:
     slip_angle: float = 0
     front_grip: float = 1
     rear_grip: float = 1
+    throttle_load: float = 0
     rpm: float = 850
     gear: int = 1
     shift_time: float = 0
@@ -100,6 +101,7 @@ class Car:
             1 - math.exp(-dt / (0.20 if controls.handbrake else 0.55))
         )
         throttle = clamp(controls.throttle, 0, 1)
+        self.throttle_load += (throttle - self.throttle_load) * (1 - math.exp(-dt / 0.12))
         if controls.brake and abs(vx) < 0.7 and not throttle:
             self.reverse_hold += dt
         elif not (controls.brake and vx < 0 and self.reverse_hold >= 0.3):
