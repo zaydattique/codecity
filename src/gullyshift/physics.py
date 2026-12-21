@@ -44,6 +44,7 @@ class Car:
     boosting: bool = False
     nitro_locked: bool = False
     impact: float = 0
+    impact_event: float = 0
     tune: Handling = field(default_factory=Handling)
     appearance: Appearance = field(default_factory=Appearance)
     vehicle: Vehicle = field(default_factory=Vehicle)
@@ -76,6 +77,7 @@ class Car:
     def contact(self, normal, delta_v, tangent_speed=0, dt=0):
         self.damage.contact(normal, self.heading, delta_v, tangent_speed, dt)
         self.impact = max(self.impact, delta_v / METRES_PER_UNIT)
+        self.impact_event = max(self.impact_event, delta_v)
         if self.damage.totaled:
             self.velocity *= 0
             self.boosting = self.sliding = False

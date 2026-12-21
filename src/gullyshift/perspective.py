@@ -75,8 +75,13 @@ class Perspective:
             distance, height, horizon = (100, 55, 220) if mode == 2 else (190, 95, 240)
             origin = car.position - forward * distance
         right = Vector2(-forward.y, forward.x)
-        focal, near = 680, 12
+        speed = car.speed_kmh
+        # Widen the chase lens gradually as speed rises.
+        focal = 680 if rear else 680 - min(95, speed * 0.45)
+        near = 12
         clip = target.get_clip()
+        if effects and effects.shake:
+            horizon += round(math.sin(effects.shake * 170) * effects.shake * 38)
         target.fill((100, 111, 109))
         pan = round((heading % math.tau) / math.tau * 1280) % 1280
         target.blit(self.skyline, (-pan, horizon - 100))
@@ -321,9 +326,59 @@ class Perspective:
             vehicle(
                 paint_shade(paint, 1), [(-20, -10, 10), (20, -10, 10), (20, 10, 10), (-20, 10, 10)]
             )
-            vehicle((57, 75, 75), [(-14, -8, 10), (-14, 8, 10), (-8, 7, 17), (-8, -7, 17)])
-            vehicle(paint_shade(paint, 1), [(-8, -7, 17), (0, -7, 17), (0, 7, 17), (-8, 7, 17)])
-            vehicle((48, 67, 70), [(0, -7, 17), (0, 7, 17), (5, 8, 10), (5, -8, 10)])
+            # Separate cabin silhouettes for the coupe, tall hatch and saloon.
+            rear_base, rear_roof, front_roof, front_base, roof = (
+                (-14, -8, 0, 5, 17),
+                (-19, -16, 2, 7, 20),
+                (-13, -8, 2, 8, 16),
+            )[car.appearance.body]
+            vehicle(
+                (57, 75, 75),
+                [
+                    (rear_base, -8, 10),
+                    (rear_base, 8, 10),
+                    (rear_roof, 7, roof),
+                    (rear_roof, -7, roof),
+                ],
+            )
+            vehicle(
+                paint_shade(paint, 1),
+                [
+                    (rear_roof, -7, roof),
+                    (front_roof, -7, roof),
+                    (front_roof, 7, roof),
+                    (rear_roof, 7, roof),
+                ],
+            )
+            vehicle(
+                (48, 67, 70),
+                [
+                    (front_roof, -7, roof),
+                    (front_roof, 7, roof),
+                    (front_base, 8, 10),
+                    (front_base, -8, 10),
+                ],
+            )
+            for sign in (-1, 1):
+                vehicle(
+                    (53, 72, 73),
+                    [
+                        (rear_base + 1, sign * 8.1, 10.5),
+                        (rear_roof, sign * 7.1, roof - 1),
+                        (front_roof, sign * 7.1, roof - 1),
+                        (front_base - 1, sign * 8.1, 10.5),
+                    ],
+                )
+                pillar = (rear_roof + front_roof) / 2
+                vehicle(
+                    paint_shade(paint, 0.8),
+                    [
+                        (pillar, sign * 8.2, 10.5),
+                        (pillar, sign * 7.2, roof - 1),
+                        (pillar + 1, sign * 7.2, roof - 1),
+                        (pillar + 1, sign * 8.2, 10.5),
+                    ],
+                )
             for y in (-8, 4):
                 vehicle((255, 92, 42), [(-22, y, 5), (-22, y + 4, 5), (-22, y + 4, 8), (-22, y, 8)])
             vehicle((43, 42, 37), [(-22.2, -3, 4), (-22.2, 3, 4), (-22.2, 3, 7), (-22.2, -3, 7)])
@@ -340,6 +395,9 @@ class Perspective:
             vehicle(
                 (250, 135, 57), [(-18, -8, 10.2), (-15, -8, 10.2), (-15, 8, 10.2), (-18, 8, 10.2)]
             )
+            if car.damage.front >= 3 or car.damage.totaled:
+                vehicle((63, 57, 49), [(20.1, -9, 4), (20.1, 9, 4), (20.1, 8, 9), (20.1, -7, 7)])
+                vehicle((96, 76, 55), [(12, -7, 10.5), (20, -4, 10.5), (17, 5, 10.5)])
             for color, coords in damage_marks(car.damage):
                 vehicle(color, coords)
 
@@ -354,6 +412,13 @@ class Perspective:
                 vehicle_model(other)
 
         if effects:
+            for piece in effects.debris:
+                x, depth, _ = camera_point(piece.position, 0)
+                if near < depth < 1600:
+                    px = round(640 + x * focal / depth)
+                    py = round(horizon + (height - 3 - piece.age * 8) * focal / depth)
+                    if 0 <= px < 1280 and 0 <= py < 720:
+                        pygame.draw.circle(target, (239, 160, 82), (px, py), 2)
             for puff in effects.puffs:
                 x, depth, z = camera_point(puff.position, puff.age * 12)
                 if depth < near:

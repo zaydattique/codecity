@@ -24,12 +24,26 @@ class Effects:
         self.puffs: list[Puff] = []
         self.clock = 0.0
         self.shake = 0.0
+        self.debris: list[Puff] = []
+        self.last_hit = 0.0
 
     def step(self, car: Car, dt: float):
+        self.last_hit = max(0, self.last_hit - dt)
+        if car.impact_event > 1.5 and self.last_hit == 0:
+            self.last_hit = 0.25
+            self.shake = min(0.3, car.impact_event / 45)
+            for _ in range(min(22, round(car.impact_event * 2)) if self.quality else 5):
+                direction = Vector2(1, 0).rotate(self.random.uniform(0, 360))
+                self.debris.append(
+                    Puff(car.position.copy(), direction * self.random.uniform(25, 90))
+                )
+            self.debris = self.debris[-60:]
+        for piece in self.debris:
+            piece.age += dt
+            piece.position += piece.velocity * dt
+        self.debris = [piece for piece in self.debris if piece.age < 0.42]
         self.clock += dt
         self.shake = max(0, self.shake - dt)
-        if car.impact > 35:
-            self.shake = min(0.22, car.impact / 600)
         for puff in self.puffs:
             puff.age += dt
             puff.position += puff.velocity * dt

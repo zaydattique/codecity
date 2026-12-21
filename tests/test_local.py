@@ -97,8 +97,8 @@ def test_local_pause_camera_and_weather_render(tmp_path):
         for race in game.session.races:
             race.countdown = 0
         game.event(pygame.event.Event(pygame.KEYDOWN, key=game.bindings[1]["camera"]))
-        assert game.local_cameras[0].mode == 0
-        assert game.local_cameras[1].mode == 1
+        assert game.local_cameras[0].mode == 1
+        assert game.local_cameras[1].mode == 2
         game.update(0.1, Input(throttle=1), Input(throttle=1, rear=True))
         assert game.session.cars[0].velocity.length() > 0
         assert game.session.cars[1].velocity.length() > 0

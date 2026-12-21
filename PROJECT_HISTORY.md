@@ -244,3 +244,11 @@ Linux x86-64, AMD EPYC 9V74 80-Core Processor, Python 3.12.16, Pygame CE 2.5.3. 
 | Local chase, night rain | 1280 x 720 | Low | 99.84 | 9.916 | 10.584 |
 
 The 12 circuit configurations ranged from 84.15 to 196.11 FPS. The 16 local configurations ranged from 79.43 to 350.77 FPS. See [Phase 7 driving verification](docs/PHASE7_DRIVING_CHECK.md) for evidence and manual steps.
+
+
+## 2026-12-21: Driving feedback and visual quality work
+
+- Added persistent impact events so crash audio and effects can observe collisions across fixed simulation steps.
+- Added bounded impact debris and camera shake, more visible front damage, distinct cabin silhouettes and a speed-responsive chase lens. Chase is now the default camera.
+- Replaced speed-bucket engine tones with RPM-based firing bands and the white-noise tyre loop with a tonal friction loop.
+- Native listening, driving feel and laptop performance still need verification. These changes do not complete the Phase 8–13 acceptance gates.
