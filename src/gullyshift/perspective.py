@@ -7,7 +7,8 @@ import pygame
 from pygame import Vector2
 
 from gullyshift import design as d
-from gullyshift.car_mesh import damaged_mesh, distant_mesh
+from gullyshift.body_styles import STYLES
+from gullyshift.car_mesh import damaged_mesh, distant_mesh, rear_lamps
 
 
 class Perspective:
@@ -376,9 +377,7 @@ class Perspective:
                 vertices = [camera_point(car.position + f * x + side * y, z) for x, y, z in coords]
                 depth = sum(p[1] for p in vertices) / len(vertices)
                 faces.append((depth, color, vertices))
-            length, width, scale_z = ((1, 1, 1), (0.88, 1.03, 1.18), (1.12, 0.96, 0.92))[
-                car.appearance.body
-            ]
+            length, width, scale_z = STYLES[car.appearance.body].scale
 
             def add(coords, color):
                 vertices = [camera_point(car.position + f * x + side * y, z) for x, y, z in coords]
@@ -409,8 +408,9 @@ class Perspective:
                             ],
                             color,
                         )
-                    for spoke in range(5 if self.street.quality else 0):
-                        a = car.wheel_phase + spoke * math.tau / 5
+                    spokes = (5, 0, 8)[car.appearance.wheels] if self.street.quality else 0
+                    for spoke in range(spokes):
+                        a = car.wheel_phase + spoke * math.tau / spokes
                         add(
                             [
                                 wheel_point(
@@ -423,14 +423,20 @@ class Perspective:
                             (170, 174, 164),
                         )
             for sign in (-1, 1):
-                x = -22.3 * length
-                add(
-                    [
-                        (x, y * width * sign, z * scale_z)
-                        for y, z in ((3, 6), (7.6, 6), (7.6, 8.5), (3, 8.5))
-                    ],
-                    (255, 72, 34) if car.braking else (183, 48, 30),
-                )
+                for outline in rear_lamps(car.appearance.body):
+                    add(
+                        [(-22.3 * length, y * width * sign, z * scale_z) for y, z in outline],
+                        (255, 72, 34) if car.braking else (183, 48, 30),
+                    )
+            if car.reversing:
+                for sign in (-1, 1):
+                    add(
+                        [
+                            (-22.4 * length, y * width * sign, z * scale_z)
+                            for y, z in ((3.1, 4.5), (4.5, 4.5), (4.5, 5.6), (3.1, 5.6))
+                        ],
+                        (245, 230, 188),
+                    )
             # Contact shadow sits on the road below the chassis.
             world(
                 (35, 38, 36),

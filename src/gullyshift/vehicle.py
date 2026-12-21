@@ -10,6 +10,8 @@ GRAVITY = 9.81
 
 @dataclass(frozen=True)
 class Vehicle:
+    cylinders: int = 4
+    engine_layout: str = "inline"
     mass: float = 1350
     wheelbase: float = 2.55
     front_fraction: float = 0.53
@@ -29,6 +31,43 @@ class Vehicle:
 
 # Game-tuned profiles for the existing garage IDs.
 VEHICLES = {
+    "alto": Vehicle(
+        cylinders=3,
+        mass=850,
+        wheelbase=2.46,
+        front_fraction=0.62,
+        inertia=1120,
+        drive="FWD",
+        front_stiffness=48000,
+        rear_stiffness=44000,
+        torque=56,
+        drag_area=0.56,
+        height=0.53,
+    ),
+    "wagon": Vehicle(
+        mass=1050,
+        wheelbase=2.40,
+        front_fraction=0.61,
+        inertia=1600,
+        drive="FWD",
+        front_stiffness=58000,
+        rear_stiffness=51000,
+        torque=85,
+        drag_area=0.70,
+        height=0.69,
+        friction=0.95,
+    ),
+    "mark_ii": Vehicle(
+        cylinders=6,
+        mass=1510,
+        wheelbase=2.73,
+        front_fraction=0.54,
+        inertia=2550,
+        torque=290,
+        front_stiffness=80000,
+        rear_stiffness=85000,
+        drag_area=0.73,
+    ),
     "raat": Vehicle(),
     "badal": Vehicle(
         mass=1050,
@@ -43,6 +82,8 @@ VEHICLES = {
         height=0.55,
     ),
     "safar": Vehicle(
+        cylinders=6,
+        engine_layout="v",
         mass=1580,
         wheelbase=2.8,
         front_fraction=0.52,

@@ -20,7 +20,7 @@
 
 - assets/barlow-bold.b85 contains the compressed, Base85-encoded Barlow Condensed Bold font.
 - assets/OFL.txt contains the font license.
-- data/cars.json defines fictional car specifications and unlock costs.
+- data/cars.json defines the six vehicle handling specifications and unlock costs.
 - data/canal_ring.json defines the Canal Ring circuit.
 - data/walled_bazaar.json defines the narrower Walled Bazaar circuit.
 - data/ring_express.json defines the wider Ring Express circuit.
@@ -93,3 +93,11 @@
 - `requirements-gl-probe.txt` pins optional research dependencies.
 - `scripts/measure_course.py` measures a simulated practice lap.
 - `tests/test_visual_audio.py` checks FOV persistence, mesh caching and audio events.
+
+## Phase 9
+
+- src/gullyshift/body_styles.py defines original body proportions and lamp styles.
+- docs/PHASE9_ROSTER.md records reference sources, controls and verification limits.
+- docs/roster/ contains four-angle vehicle sheets, driving frames, measured handling and Linux benchmark JSON.
+- scripts/capture_roster.py captures the live garage and driving views.
+- scripts/measure_roster.py measures identical fixed-step inputs across the roster.

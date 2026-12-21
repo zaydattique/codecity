@@ -5,11 +5,11 @@ from dataclasses import dataclass
 
 from pygame import Vector2
 
-from gullyshift.garage import Appearance, Handling
+from gullyshift.garage import Appearance, load_catalog
 from gullyshift.physics import RADIUS, Car, Input
 from gullyshift.race import Race
 from gullyshift.track import Track
-from gullyshift.vehicle import GRAVITY, METRES_PER_UNIT, clamp
+from gullyshift.vehicle import GRAVITY, METRES_PER_UNIT, VEHICLES, clamp
 
 MODES = ("Circuit Race", "Drift Challenge", "Time Trial")
 MODE_IDS = ("circuit", "drift", "time_trial")
@@ -186,14 +186,16 @@ class Session:
         self.traffic = []
         self.rank = 1
         self.rank_timer = 0.0
+        catalog = load_catalog()
         if mode == "circuit":
             for i, (pos, tangent) in enumerate(track.grid_slots()):
                 lane, pace = ((-25, 175), (25, 165), (-25, 155))[i]
                 car = Car(
                     pos,
                     math.atan2(tangent.y, tangent.x),
-                    tune=Handling(acceleration=235 + i * 5, handling=1.38, grip=8),
-                    appearance=Appearance(paint=i + 1, body=(i + 1) % 3, decal=i % 3),
+                    tune=catalog[i + 2].base,
+                    vehicle=VEHICLES[catalog[i + 2].id],
+                    appearance=Appearance(paint=i + 1, body=catalog[i + 2].body, decal=i % 3),
                 )
                 self.rivals.append(Driver(car, lane, pace, Race(track, countdown=0)))
         if mode in ("circuit", "drift"):
@@ -204,7 +206,9 @@ class Session:
                     pos + Vector2(-tangent.y, tangent.x) * lane,
                     math.atan2(tangent.y, tangent.x),
                     velocity=tangent * (65 + i * 4),
-                    appearance=Appearance(paint=(i + 2) % 4),
+                    tune=catalog[i % 3].base,
+                    vehicle=VEHICLES[catalog[i % 3].id],
+                    appearance=Appearance(paint=(i + 2) % 4, body=catalog[i % 3].body),
                 )
                 self.traffic.append(Driver(car, lane, 65 + i * 4))
 

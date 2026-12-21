@@ -157,7 +157,7 @@ class Car:
         front_load = v.mass * GRAVITY * v.front_fraction - transfer
         rear_load = v.mass * GRAVITY - front_load
         grass = controls.grass or self.surface == "grass"
-        mu = v.friction * (0.72 if wet else 1) * (0.55 if grass else 1)
+        mu = v.friction * (self.tune.grip / 8.5) * (0.72 if wet else 1) * (0.55 if grass else 1)
         mu *= 1 - 0.40 * self.damage.tyres / 100
         # Road-car balance favours front saturation before rear saturation.
         front_cap, rear_cap = mu * front_load * 0.90, mu * rear_load * 1.08

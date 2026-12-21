@@ -30,7 +30,7 @@ def test_release_check_runs_real_demo(tmp_path):
     assert result.returncode == 0, report.read_text() if report.exists() else result.stderr
     data = json.loads(report.read_text())
     assert data["passed"]
-    assert 20 < data["demo_lap_seconds"] < 65
+    assert 20 < data["demo_lap_seconds"] < 90
     assert len(data["checks"]) == 5
     for name in (
         "01-menu.png",

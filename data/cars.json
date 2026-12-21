@@ -1,5 +1,8 @@
 [
-  {"id":"raat","name":"Raat 86","class":"Street coupe","body":0,"acceleration":245,"top_speed":460,"handling":1.35,"braking":360,"grip":8.5,"cost":0,"finishes":0},
-  {"id":"badal","name":"Badal R","class":"Drift hatch","body":1,"acceleration":265,"top_speed":425,"handling":1.55,"braking":390,"grip":6.8,"cost":350,"finishes":1},
-  {"id":"safar","name":"Safar GT","class":"Grand tourer","body":2,"acceleration":230,"top_speed":500,"handling":1.22,"braking":340,"grip":9.4,"cost":800,"finishes":3}
+  {"id":"alto","name":"Alto 660","class":"Light hatch · FWD","body":0,"acceleration":245,"top_speed":360,"handling":1.48,"braking":310,"grip":7.6,"cost":0,"finishes":0},
+  {"id":"wagon","name":"Wagon R","class":"Tall hatch · FWD","body":1,"acceleration":235,"top_speed":350,"handling":1.28,"braking":300,"grip":7.2,"cost":0,"finishes":0},
+  {"id":"badal","name":"Cultus","class":"City hatch · FWD","body":2,"acceleration":225,"top_speed":395,"handling":1.42,"braking":330,"grip":8.0,"cost":0,"finishes":0},
+  {"id":"raat","name":"Corolla KE70","class":"Classic sedan · RWD","body":3,"acceleration":215,"top_speed":420,"handling":1.49,"braking":345,"grip":8.1,"cost":900,"finishes":0},
+  {"id":"mark_ii","name":"Mark II X100","class":"Street sedan · RWD","body":4,"acceleration":270,"top_speed":475,"handling":1.39,"braking":375,"grip":8.8,"cost":2000,"finishes":0},
+  {"id":"safar","name":"Mark X","class":"V6 sedan · RWD","body":5,"acceleration":300,"top_speed":500,"handling":1.31,"braking":395,"grip":9.2,"cost":3500,"finishes":0}
 ]

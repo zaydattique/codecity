@@ -268,3 +268,12 @@ The 12 circuit configurations ranged from 84.15 to 196.11 FPS. The 16 local conf
 - Ran the optional ModernGL probe on Linux EGL llvmpipe. It measured 4.60 FPS against 32.57 FPS for the software scene with readback and SDL presentation. Kept software rendering.
 - The final software benchmark at 720p measured 26.73 FPS high close and 24.26 FPS low close in the circuit scenario. The 60 FPS target remains unmet.
 - Passed 93 Linux tests, Ruff and an isolated offline wheel release check. Native laptop audio, input and frame times remain unverified. Phase 9 has not started.
+
+## 2026-12-22: Phase 9 core vehicle roster
+
+- Added six original procedural vehicle bodies, distinct FWD and RWD profiles, engine audio families and a scrolling garage with three free starters.
+- Added suspension upgrades and preserved earlier garage balances, active cars and upgrade levels when loading saves.
+- Captured four garage angles and a driving frame per vehicle. Generated deterministic acceleration, braking and slip measurements in docs/roster/handling.json.
+- Passed 99 Linux tests and Ruff lint and formatting. Rechecked the vehicle, garage, feedback and audio tests after the final lamp and engine-family changes.
+- Measured the circuit benchmark on Linux x86-64, AMD EPYC 7763, Python 3.12.16 and Pygame CE 2.5.3 using SDL dummy video, 60 warmup frames and 300 uncapped frames. The measurement preceded the final lamp and audio adjustments. Full results are in docs/roster/benchmark-linux.json. The 60 FPS target was not met in this environment.
+- Native Windows audio, subjective handling, visual identification without labels and laptop frame times remain unverified. Optional 9G was deferred. Phase 10 has not started.
