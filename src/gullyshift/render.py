@@ -440,11 +440,12 @@ class Camera:
         self.center = street.point(car.position)
         self.heading = car.heading
         self.position = car.position.copy()
-        self.mode = 1
+        self.mode = 2
+        self.fov = 1
         self.perspective = Perspective(street)
 
     def cycle(self):
-        self.mode = (self.mode + 1) % len(self.MODES)
+        self.mode = 1 if self.mode == 2 else 2
 
     def follow(self, car: Car, dt: float):
         target = self.street.point(car.position)
@@ -460,7 +461,16 @@ class Camera:
     ):
         if self.mode or rear:
             self.perspective.render(
-                target, car, self.heading, self.mode, rear, gate, effects, vehicles, self.position
+                target,
+                car,
+                self.heading,
+                self.mode,
+                rear,
+                gate,
+                effects,
+                vehicles,
+                self.position,
+                self.fov,
             )
             return
         # SDL clips the cached world to the target surface.

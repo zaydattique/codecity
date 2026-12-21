@@ -95,8 +95,8 @@ def test_camera_modes_and_rear_view(game):
     key(game, pygame.K_RETURN)
     key(game, pygame.K_RETURN)
     key(game, pygame.K_RETURN)
-    assert game.camera.mode == 1
-    for expected in (2, 0, 1):
+    assert game.camera.mode == 2
+    for expected in (1, 2, 1):
         key(game, pygame.K_c)
         assert game.camera.mode == expected
         game.draw()

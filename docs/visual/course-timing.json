@@ -1,0 +1,11 @@
+{
+  "track": "Canal Ring",
+  "length_metres": 475.87,
+  "conditions": "Dry, solo, stability on, scripted driver, target 63 km/h, 120 Hz",
+  "completed": true,
+  "elapsed_seconds": 64.442,
+  "lap_seconds": [
+    64.442
+  ],
+  "body_condition": 100
+}

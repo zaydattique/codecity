@@ -21,6 +21,7 @@ def main():
     parser.add_argument("--night", action="store_true")
     parser.add_argument("--rain", action="store_true")
     parser.add_argument("--close", action="store_true")
+    parser.add_argument("--rear", action="store_true")
     args = parser.parse_args()
     pygame.init()
     try:
@@ -40,6 +41,7 @@ def main():
             if hasattr(game.camera, "position"):
                 game.camera.position = Vector2(position)
             game.camera.mode = 2 if args.close else 1
+            game.rear = args.rear
             game.race.countdown = 0
             game.race.elapsed = 2
             game.draw()

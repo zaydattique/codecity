@@ -7,7 +7,7 @@ import pygame
 from pygame import Vector2
 
 from gullyshift import design as d
-from gullyshift.car_mesh import damaged_mesh
+from gullyshift.car_mesh import damaged_mesh, distant_mesh
 
 
 class Perspective:
@@ -124,6 +124,7 @@ class Perspective:
         effects=None,
         vehicles=(),
         camera_position=None,
+        fov=1,
     ):
         forward = Vector2(math.cos(heading), math.sin(heading))
         if rear:
@@ -138,7 +139,7 @@ class Perspective:
         right = Vector2(-forward.y, forward.x)
         speed = car.speed_kmh
         # Widen the chase lens gradually as speed rises.
-        focal = 680 if rear else 680 - min(95, speed * 0.45)
+        focal = (680 if rear else 680 - min(95, speed * 0.45)) * (1.15, 1.0, 0.85)[fov]
         near = 12
         clip = target.get_clip()
         if effects and effects.shake:
@@ -155,13 +156,18 @@ class Perspective:
 
         def polygon(color, vertices):
             # Clip in camera space before projection to avoid near-plane explosions.
-            clipped = []
-            for a, b in zip(vertices, vertices[1:] + vertices[:1], strict=True):
-                if a[1] >= near:
-                    clipped.append(a)
-                if (a[1] >= near) != (b[1] >= near):
-                    t = (near - a[1]) / (b[1] - a[1])
-                    clipped.append(tuple(a[i] + t * (b[i] - a[i]) for i in range(3)))
+            if all(v[1] >= near for v in vertices):
+                clipped = vertices
+            else:
+                if all(v[1] < near for v in vertices):
+                    return
+                clipped = []
+                for a, b in zip(vertices, vertices[1:] + vertices[:1], strict=True):
+                    if a[1] >= near:
+                        clipped.append(a)
+                    if (a[1] >= near) != (b[1] >= near):
+                        t = (near - a[1]) / (b[1] - a[1])
+                        clipped.append(tuple(a[i] + t * (b[i] - a[i]) for i in range(3)))
             if len(clipped) < 3:
                 return
             points = [
@@ -251,6 +257,11 @@ class Perspective:
             faces = [(sum(low[j][1] for j in (i, (i + 1) % 4)) / 2, i) for i in range(4)]
             for _, i in sorted(faces, reverse=True):
                 j = (i + 1) % 4
+                # Only the two faces oriented toward the camera can be seen.
+                edge = base[j] - base[i]
+                outward = Vector2(edge.y, -edge.x)
+                if outward.dot(origin - base[i]) <= 0:
+                    continue
                 polygon(
                     colors[style][0] if i % 2 else colors[style][1],
                     [low[i], low[j], top[j], top[i]],
@@ -355,10 +366,71 @@ class Perspective:
             f = Vector2(math.cos(car.heading), math.sin(car.heading))
             side = Vector2(-f.y, f.x)
             faces = []
-            for color, coords in damaged_mesh(car.appearance, car.damage):
+            distance = (car.position - origin).dot(forward)
+            mesh = (
+                distant_mesh(car.appearance)
+                if distance > 160
+                else damaged_mesh(car.appearance, car.damage)
+            )
+            for color, coords in mesh:
                 vertices = [camera_point(car.position + f * x + side * y, z) for x, y, z in coords]
                 depth = sum(p[1] for p in vertices) / len(vertices)
                 faces.append((depth, color, vertices))
+            length, width, scale_z = ((1, 1, 1), (0.88, 1.03, 1.18), (1.12, 0.96, 0.92))[
+                car.appearance.body
+            ]
+
+            def add(coords, color):
+                vertices = [camera_point(car.position + f * x + side * y, z) for x, y, z in coords]
+                faces.append((sum(p[1] for p in vertices) / len(vertices), color, vertices))
+
+            for axle in (-14, 13) if distance <= 160 else ():
+                steer = car.steer_angle if axle > 0 else 0
+                for sign in (-1, 1):
+
+                    def wheel_point(u, v, z, axle=axle, sign=sign, steer=steer):
+                        x = axle * length + u * math.cos(steer) - v * math.sin(steer)
+                        y = sign * 10.6 * width + u * math.sin(steer) + v * math.cos(steer)
+                        return x, y, z
+
+                    for radius, color in (
+                        (5, (26, 29, 30)),
+                        (3.3, (114, 120, 117)),
+                        (1, (40, 44, 44)),
+                    ):
+                        add(
+                            [
+                                wheel_point(
+                                    radius * math.cos(t * math.tau / 16),
+                                    0,
+                                    4 + radius * math.sin(t * math.tau / 16),
+                                )
+                                for t in range(16)
+                            ],
+                            color,
+                        )
+                    for spoke in range(5 if self.street.quality else 0):
+                        a = car.wheel_phase + spoke * math.tau / 5
+                        add(
+                            [
+                                wheel_point(
+                                    r * math.cos(a + offset),
+                                    0.04 * sign,
+                                    4 + r * math.sin(a + offset),
+                                )
+                                for r, offset in ((1, 0), (3.1, 0), (3.1, 0.27), (1, 0.4))
+                            ],
+                            (170, 174, 164),
+                        )
+            for sign in (-1, 1):
+                x = -22.3 * length
+                add(
+                    [
+                        (x, y * width * sign, z * scale_z)
+                        for y, z in ((3, 6), (7.6, 6), (7.6, 8.5), (3, 8.5))
+                    ],
+                    (255, 72, 34) if car.braking else (183, 48, 30),
+                )
             # Contact shadow sits on the road below the chassis.
             world(
                 (35, 38, 36),

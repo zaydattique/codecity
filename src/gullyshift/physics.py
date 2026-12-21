@@ -42,9 +42,12 @@ class Car:
     reverse_hold: float = 0
     nitro: float = 100
     boosting: bool = False
+    braking: bool = False
+    wheel_phase: float = 0
     nitro_locked: bool = False
     impact: float = 0
     impact_event: float = 0
+    scrape_event: float = 0
     tune: Handling = field(default_factory=Handling)
     appearance: Appearance = field(default_factory=Appearance)
     vehicle: Vehicle = field(default_factory=Vehicle)
@@ -79,6 +82,7 @@ class Car:
         self.damage.contact(normal, self.heading, delta_v, tangent_speed, dt)
         self.impact = max(self.impact, delta_v / METRES_PER_UNIT)
         self.impact_event = max(self.impact_event, delta_v)
+        self.scrape_event = max(self.scrape_event, abs(tangent_speed))
         if self.damage.totaled:
             self.velocity *= 0
             self.boosting = self.sliding = False
@@ -87,6 +91,11 @@ class Car:
         if self.damage.totaled or dt <= 0:
             return
         self.impact = 0
+        self.braking = controls.brake or controls.handbrake
+        self.wheel_phase = (
+            self.wheel_phase
+            + self.velocity.length() * METRES_PER_UNIT / self.vehicle.wheel_radius * dt
+        ) % math.tau
         v = self.vehicle
         forward = Vector2(math.cos(self.heading), math.sin(self.heading))
         side = Vector2(-forward.y, forward.x)

@@ -1,0 +1,3 @@
+# Optional renderer research only. The game does not require OpenGL.
+moderngl==5.13.0
+glcontext==3.0.0
