@@ -42,6 +42,10 @@ class GarageScreen:
         self.sync_option()
 
     @property
+    def first_visible(self):
+        return max(0, min(self.index - 1, len(self.catalog) - 3))
+
+    @property
     def spec(self):
         return self.catalog[self.index]
 
@@ -140,7 +144,7 @@ class GarageScreen:
 
     def click(self, x, y):
         if 48 <= x <= 395 and 143 <= y < 389:
-            self.index = min(len(self.catalog) - 1, int((y - 143) // 82))
+            self.index = min(len(self.catalog) - 1, self.first_visible + int((y - 143) // 82))
             self.focus = 0
             self.sync_option()
             self.message = self.error
@@ -208,8 +212,9 @@ class GarageScreen:
         label(f"{self.profile.credits} CR", 42, d.ORANGE, (1230, 37), "topright")
         label(f"{self.profile.finishes} circuits finished", 22, d.MUTED, (1230, 87), "topright")
         pygame.draw.line(canvas, d.LINE, (48, 119), (1230, 119), 2)
-        for i, spec in enumerate(self.catalog):
-            y = 143 + i * 82
+        for row, spec in enumerate(self.catalog[self.first_visible : self.first_visible + 3]):
+            i = self.first_visible + row
+            y = 143 + row * 82
             selected = i == self.index
             if selected:
                 pygame.draw.rect(canvas, d.PANEL, (48, y, 347, 74))
@@ -224,6 +229,7 @@ class GarageScreen:
             else:
                 status = f"{spec.cost} CR"
             label(status, 22, d.MUTED, (64, y + 42))
+        label(f"{self.index + 1} / {len(self.catalog)}", 18, d.MUTED, (395, 386), "topright")
         tune = self.build.tune(self.spec)
         stats = (
             ("Acceleration", tune.acceleration, 360),

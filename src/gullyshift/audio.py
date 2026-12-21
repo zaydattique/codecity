@@ -33,7 +33,7 @@ class Audio:
                     self._engine(rate, channels, pitch, family)
                     for pitch in (42, 62, 85, 115, 150, 195)
                 ]
-                for family in range(3)
+                for family in range(4)
             ]
             self.tyres = self._squeal(rate, channels)
             self.rain = self._noise(rate, channels, 0.5, "rain")
@@ -156,7 +156,9 @@ class Audio:
                     channel.stop()
                 self.boosting[i] = False
                 continue
-            family = 0 if car.vehicle.mass < 1200 else 2 if car.vehicle.mass > 1500 else 1
+            family = (
+                3 if car.vehicle.engine_layout == "v" else {3: 0, 4: 1, 6: 2}[car.vehicle.cylinders]
+            )
             if self.families[i] != family:
                 for channel in bank:
                     channel.stop()

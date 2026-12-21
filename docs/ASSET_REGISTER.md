@@ -22,3 +22,5 @@ Phase 7 adds original simulation code and generated verification evidence in `do
 No new imports. For each accepted item, add: local file, source URL, author, license text/link, source version or hash, derivative changes, attribution requirement, package size, appropriate credits and reviewer. Reject unknown rights or ripped game files. Update scripts/THIRD_PARTY.txt for code/dependencies and distribute required notices in the release.
 
 Phase 8 uses original procedural vehicle meshes, foliage, road wear and synthesized audio. The optional ModernGL probe uses generated texture data and imports no external art. The probe dependencies are listed in requirements-gl-probe.txt.
+
+Phase 9 vehicle geometry and synthesized engine families are original procedural work in body_styles.py, car_mesh.py and audio.py. Manufacturer reference links are listed in PHASE9_ROSTER.md. No manufacturer imagery or external audio is bundled.

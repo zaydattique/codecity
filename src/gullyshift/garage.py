@@ -5,13 +5,14 @@ import math
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
+from gullyshift.body_styles import STYLES
 from gullyshift.resources import resource_root
 
 PAINTS = ((241, 105, 40), (65, 132, 166), (194, 185, 158), (114, 148, 108))
 PAINT_NAMES = ("Racing orange", "Canal blue", "Sand", "Olive")
 WHEELS = ("Five spoke", "Disc", "Mesh")
 DECALS = ("Clean", "Twin stripe", "Side slash")
-UPGRADES = ("Engine", "Handling", "Brakes")
+UPGRADES = ("Engine", "Tyres", "Brakes", "Suspension")
 MAX_LEVEL = 3
 UPGRADE_COSTS = (150, 300, 500)
 
@@ -60,7 +61,7 @@ def load_catalog() -> tuple[CarSpec, ...]:
         raise ValueError("Invalid car catalog")
     for car in cars:
         if (
-            car.body not in (0, 1, 2)
+            not 0 <= car.body < len(STYLES)
             or car.cost < 0
             or car.finishes < 0
             or any(not math.isfinite(v) or v <= 0 for v in asdict(car.base).values())
@@ -74,20 +75,20 @@ class Build:
     paint: int = 0
     wheels: int = 0
     decal: int = 0
-    levels: list[int] = field(default_factory=lambda: [0, 0, 0])
+    levels: list[int] = field(default_factory=lambda: [0, 0, 0, 0])
 
     def appearance(self, spec: CarSpec) -> Appearance:
         return Appearance(self.paint, self.wheels, self.decal, spec.body)
 
     def tune(self, spec: CarSpec) -> Handling:
-        engine, handling, brakes = self.levels
+        engine, handling, brakes, suspension = self.levels
         base = spec.base
         return replace(
             base,
             acceleration=base.acceleration * (1 + 0.06 * engine),
             top_speed=base.top_speed * (1 + 0.04 * engine),
-            handling=base.handling * (1 + 0.04 * handling),
-            grip=base.grip * (1 + 0.08 * handling),
+            handling=base.handling * (1 + 0.04 * handling + 0.025 * suspension),
+            grip=base.grip * (1 + 0.08 * handling + 0.035 * suspension),
             braking=base.braking * (1 + 0.09 * brakes),
         )
 
@@ -96,8 +97,10 @@ class Build:
 class Profile:
     credits: int = 0
     finishes: int = 0
-    active: str = "raat"
-    builds: dict[str, Build] = field(default_factory=lambda: {"raat": Build()})
+    active: str = "alto"
+    builds: dict[str, Build] = field(
+        default_factory=lambda: {"alto": Build(), "wagon": Build(), "badal": Build()}
+    )
 
     def validate(self, catalog: tuple[CarSpec, ...]):
         ids = {car.id for car in catalog}
@@ -125,7 +128,7 @@ class Profile:
                     raise ValueError("Invalid appearance")
             if (
                 not isinstance(build.levels, list)
-                or len(build.levels) != 3
+                or len(build.levels) != len(UPGRADES)
                 or any(type(n) is not int or not 0 <= n <= MAX_LEVEL for n in build.levels)
             ):
                 raise ValueError("Invalid upgrade levels")
@@ -161,7 +164,7 @@ class Profile:
 
 def load_profile(path: Path, catalog: tuple[CarSpec, ...]) -> Profile:
     if not path.exists():
-        profile = Profile(active=catalog[0].id, builds={catalog[0].id: Build()})
+        profile = Profile()
         profile.validate(catalog)
         return profile
     try:
@@ -178,6 +181,13 @@ def load_profile(path: Path, catalog: tuple[CarSpec, ...]) -> Profile:
             for value in builds.values()
         ):
             raise ValueError("Invalid car build fields")
+        # Preserve old IDs, balances and equipped builds. Add the free starters.
+        for value in builds.values():
+            if isinstance(value["levels"], list) and len(value["levels"]) == 3:
+                value["levels"].append(0)
+        for spec in catalog:
+            if spec.cost == 0:
+                builds.setdefault(spec.id, asdict(Build()))
         profile = Profile(**obj, builds={key: Build(**value) for key, value in builds.items()})
         profile.validate(catalog)
         return profile

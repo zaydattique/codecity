@@ -2,7 +2,7 @@
 
 An offline urban arcade racer set on fictional streets inspired by Lahore. The game uses Python, Pygame CE and a cached isometric street renderer.
 
-## Current build (Phase 6)
+## Current build
 
 Phase 6 adds a standalone release builder, an offline release check and a repeatable driving demo. Local split-screen racing supports independent controls, day and night lighting, rain and sound. Track Studio creates, tests and shares local circuits. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
 
@@ -10,7 +10,7 @@ Phase 6 adds a standalone release builder, an offline release check and a repeat
 
 The force-based driving model uses a 120 Hz step, automatic gears, progressive tyre grip and per-run damage. Tap Space to initiate a slide, release it and counter-steer. Severe impacts end the run. Settings → Stability enables optional yaw assistance.
 
-See [Phase 7 driving verification](docs/PHASE7_DRIVING_CHECK.md) for traces, the real driving clip and the Windows keyboard playtest. Phase 8 is paused pending that playtest.
+See [Phase 7 driving verification](docs/PHASE7_DRIVING_CHECK.md) for traces, the real driving clip and the Windows keyboard playtest. The Windows feel playtest remains open.
 
 ## Screenshots
 
@@ -158,6 +158,6 @@ Linux can verify its own native build with `python scripts/freeze.py --verify`. 
 
 PROJECT_PLAN.md defines phase acceptance. FILE_MAP.md describes the source tree. PROJECT_HISTORY.md records completed work and test conditions.
 
-## Upcoming driving upgrade
+## Driving and roster upgrade
 
-Phases 7–13 are planned after the owner playtest. They are not part of this release yet. The planned work covers more believable drift physics and damage, a higher-detail chase renderer and sound, individually authored Pakistan-relevant cars, four closed circuits inspired by Pakistani cities, clearer career credits and guided Track Studio. See [the detailed upgrade brief](docs/PAKISTAN_DRIVING_UPGRADE.md) and [project plan](PROJECT_PLAN.md). Existing install instructions and controls above describe the current build.
+Phase 8 added a chase-view visual and audio slice. Phase 9 adds six distinct vehicle profiles and original meshes, garage upgrades and save migration. See [vehicle verification](docs/PHASE9_ROSTER.md) for captures, references and measured handling. Native audio, subjective handling and laptop performance still need owner verification. The next planned work is Phase 10, the four city environments.

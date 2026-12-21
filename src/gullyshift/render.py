@@ -7,10 +7,9 @@ import pygame
 from pygame import Vector2
 
 from gullyshift import design as d
-from gullyshift.garage import Appearance, paint_shade
+from gullyshift.garage import Appearance
 from gullyshift.physics import Car
 from gullyshift.track import Track
-from gullyshift.vehicle import damage_marks
 
 
 def project(p: Vector2) -> Vector2:
@@ -274,150 +273,23 @@ def draw_car(
     appearance: Appearance | None = None,
     damage=None,
 ):
-    """Draw an original low-poly coupe in projected coordinates."""
+    """Project the shared vehicle body into the isometric view."""
+    from gullyshift.car_mesh import body_mesh
+    from gullyshift.vehicle import damage_marks
+
     appearance = appearance or Appearance()
-    paint = appearance.color
-    length, width, height = ((1, 1, 1), (0.88, 1.03, 1.18), (1.12, 0.96, 0.92))[appearance.body]
-    f = Vector2(math.cos(heading), math.sin(heading))
-    side = Vector2(-f.y, f.x)
-
-    def v(x, y, z=0):
-        return (
-            center
-            + project((f * x * length + side * y * width) * scale)
-            + Vector2(0, -z * height * scale)
-        )
-
-    def shape(color, coords):
-        polygon(surface, color, [v(*p) for p in coords])
-
-    shape((27, 29, 28), [(-23, -13), (23, -13), (25, 13), (-23, 13)])
-    for x in (-14, 13):
-        for y in (-11, 11):
-            shape(
-                (22, 24, 25),
-                [(x - 5, y - 2, 0), (x + 5, y - 2, 0), (x + 5, y - 2, 7), (x - 5, y - 2, 7)],
-            )
-            shape(
-                (22, 24, 25),
-                [(x - 5, y + 2, 0), (x + 5, y + 2, 0), (x + 5, y + 2, 7), (x - 5, y + 2, 7)],
-            )
-            shape(
-                (116, 119, 112),
-                [
-                    (x - 2, y + 2.2, 2),
-                    (x + 2, y + 2.2, 2),
-                    (x + 2, y + 2.2, 5),
-                    (x - 2, y + 2.2, 5),
-                ],
-            )
-    shape(paint_shade(paint, 0.62), [(-22, -10, 4), (22, -10, 4), (20, -10, 10), (-20, -10, 10)])
-    shape(paint_shade(paint, 0.73), [(-22, 10, 4), (22, 10, 4), (20, 10, 10), (-20, 10, 10)])
-    shape(paint_shade(paint, 0.8), [(22, -10, 4), (22, 10, 4), (20, 10, 10), (20, -10, 10)])
-    shape(paint_shade(paint, 1), [(-20, -10, 10), (20, -10, 10), (20, 10, 10), (-20, 10, 10)])
-    roof_back = (-10, -16, -7)[appearance.body]
-    roof_front = (0, -1, -2)[appearance.body]
-    shape(
-        paint_shade(paint, 0.82),
-        [(-18, -8, 10), (4, -8, 10), (roof_front, -7, 17), (roof_back, -7, 17)],
-    )
-    shape(
-        paint_shade(paint, 0.87),
-        [(-18, 8, 10), (4, 8, 10), (roof_front, 7, 17), (roof_back, 7, 17)],
-    )
-    shape((48, 67, 70), [(4, -8, 10), (4, 8, 10), (roof_front, 7, 17), (roof_front, -7, 17)])
-    shape(
-        paint_shade(paint, 1.16),
-        [(roof_back, -7, 17), (roof_front, -7, 17), (roof_front, 7, 17), (roof_back, 7, 17)],
-    )
-    near = 1 if project(side).y >= 0 else -1
-    for sign in (near,):
-        shape(
-            (65, 82, 81),
-            [
-                (roof_back + 1, sign * 8.1, 11),
-                (3, sign * 8.1, 11),
-                (roof_front, sign * 7.1, 16),
-                (roof_back + 1, sign * 7.1, 16),
-            ],
-        )
-        shape(
-            paint_shade(paint, 0.65),
-            [
-                (roof_back + 2, sign * 8.1, 11),
-                (roof_back + 3, sign * 8.1, 11),
-                (roof_back + 3, sign * 7.1, 16),
-                (roof_back + 2, sign * 7.1, 16),
-            ],
-        )
-    shape((249, 207, 140), [(20, -8, 7), (20, -3, 7), (20, -3, 9), (20, -8, 9)])
-    shape((249, 207, 140), [(20, 3, 7), (20, 8, 7), (20, 8, 9), (20, 3, 9)])
-    shape((56, 51, 44), [(-22, -10, 12), (-19, -10, 12), (-19, 10, 12), (-22, 10, 12)])
-    if appearance.decal == 1:
-        for y in (-4, 2):
-            for start, end, z in (
-                (5, 19, 10.3),
-                (-19, roof_back - 1, 10.3),
-                (roof_back, roof_front, 17.3),
-            ):
-                if start < end:
-                    shape(
-                        (236, 226, 196),
-                        [(start, y, z), (end, y, z), (end, y + 2, z), (start, y + 2, z)],
-                    )
-    elif appearance.decal == 2:
-        for y in (-10.1, 10.1):
-            shape((236, 226, 196), [(-17, y, 5), (2, y, 5), (10, y, 9), (-9, y, 9)])
-    for sign in (near,):
-        y = sign * 10.15
-        shape(paint_shade(paint, 0.48), [(-20, y, 4), (17, y, 4), (16, y, 5), (-19, y, 5)])
-        shape(paint_shade(paint, 0.55), [(-11, y, 6), (-9, y, 6), (-9, y, 10), (-11, y, 10)])
-        shape((52, 57, 53), [(-7, y, 8), (-3, y, 8), (-3, y, 8.8), (-7, y, 8.8)])
-        shape(
-            paint_shade(paint, 1.15),
-            [
-                (5, sign * 8, 10.1),
-                (18, sign * 8, 10.1),
-                (18, sign * 7.4, 10.1),
-                (5, sign * 7.4, 10.1),
-            ],
-        )
-    shape((42, 46, 43), [(22, -5, 5), (22, 5, 5), (22, 5, 7), (22, -5, 7)])
-    for axle in (-14, 13):
-        for radius, color in ((1.0, (24, 27, 27)), (0.52, (137, 142, 132))):
-            rim = []
-            for i in range(16):
-                angle = math.tau * i / 16
-                rim.append(
-                    v(
-                        axle + math.cos(angle) * 5 * radius,
-                        near * 10.4,
-                        4 + math.sin(angle) * 5 * radius,
-                    )
-                )
-            polygon(surface, color, rim)
-        if appearance.wheels == 0:
-            for i in range(5):
-                angle = math.tau * i / 5
-                pygame.draw.line(
-                    surface,
-                    (190, 187, 168),
-                    v(axle, near * 10.6, 4),
-                    v(axle + math.cos(angle) * 3, near * 10.6, 4 + math.sin(angle) * 3),
-                    max(1, round(scale * 0.35)),
-                )
-        elif appearance.wheels == 2:
-            for i in range(8):
-                angle = math.tau * i / 8
-                pygame.draw.circle(
-                    surface,
-                    (55, 60, 58),
-                    v(axle + math.cos(angle) * 3, near * 10.6, 4 + math.sin(angle) * 3),
-                    max(1, round(scale * 0.5)),
-                )
-
-    for color, coords in damage_marks(damage):
-        shape(color, coords)
+    forward = Vector2(math.cos(heading), math.sin(heading))
+    side = Vector2(-forward.y, forward.x)
+    faces = []
+    for color, coords in (*body_mesh(appearance), *damage_marks(damage)):
+        vertices, depths = [], []
+        for x, y, z in coords:
+            p = forward * x + side * y
+            vertices.append(center + project(p * scale) + Vector2(0, -z * scale))
+            depths.append(p.x + p.y + z * 0.8)
+        faces.append((sum(depths) / len(depths), color, vertices))
+    for _, color, vertices in sorted(faces, key=lambda item: item[0]):
+        polygon(surface, color, vertices)
 
 
 def draw_gate(target, street: Street, gate, offset: Vector2):

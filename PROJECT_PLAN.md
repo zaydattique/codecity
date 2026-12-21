@@ -50,16 +50,18 @@ Target 60 FPS at 1280 x 720 on an ordinary laptop. Measure actual performance be
 
 ## Post-release upgrade: phases 7–13
 
-The 21 December owner playtest identifies quality gaps after Phase 6. Keep the completed baseline and all working modes. Phase 7 implementation and automated checks are complete. The owner keyboard playtest remains open. Phase 8 quality work has begun, with native acceptance pending. See [Pakistan driving upgrade](docs/PAKISTAN_DRIVING_UPGRADE.md) for the evidence, detailed technical scope, source/license candidates, measurable acceptance gates and per-car checkpoints.
+The 21 December owner playtest identifies quality gaps after Phase 6. Keep the completed baseline and all working modes. Phase 7 implementation and automated checks are complete. The owner keyboard playtest remains open. Phase 8 quality work and Phase 9 roster implementation have automated evidence, with native acceptance pending. See [Pakistan driving upgrade](docs/PAKISTAN_DRIVING_UPGRADE.md) for the evidence, detailed technical scope, source/license candidates, measurable acceptance gates and per-car checkpoints.
 
 | Phase | Deliverable | Completion gate |
 | --- | --- | --- |
 | 7 | Force-based driving, progressive drift recovery, honest speed, collisions and damage | Deterministic input traces; handbrake release, FWD/RWD, crash and DNF tested |
 | 8 | High-detail real gameplay slice, responsive chase camera, title/HUD and RPM/slip-driven audio | Actual before/after gameplay; native renderer/audio performance checked |
-| 9A–9G | Individual Pakistan vehicle assets, tunes, sound, garage and save migration | Every car identifiable without label and independently drivable; three free starters |
+| 9A–9F, optional 9G | Individual Pakistan vehicle assets, tunes, sound, garage and save migration | Every car identifiable without label and independently drivable; three free starters |
 | 10A–10D | Lahore, Karachi, Islamabad and Murree closed circuits | All modes supported per map; visually distinct native shots and measured frame times |
 | 11 | Credits, career, itemised results and AI/race polish | Clean profile earns, buys, resumes; no duplicate rewards or DNF/test-drive exploits |
 | 12 | Track Studio guided workflow and local feature integration | New track built, validated, tested, saved and raced without editing code |
 | 13 | Native Windows QA, offline ZIP and class demo | Real laptop performance, audio, input and regression evidence; report limitations |
 
 Implement one phase/checkpoint per tested PR. Preserve current working release, records and custom tracks. Do not mark upcoming phases complete until actual tests and human playtest gates are met. Maintain the original design constraints and licence register. No full open world, no mandatory heavy game engine, no fake gameplay screenshots.
+
+Phase 9 implements the six core vehicle checkpoints. See [roster evidence](docs/PHASE9_ROSTER.md) for measured handling and remaining human checks. Optional 9G is deferred. Phase 10 has not started.
