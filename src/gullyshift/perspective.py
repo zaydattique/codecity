@@ -7,8 +7,7 @@ import pygame
 from pygame import Vector2
 
 from gullyshift import design as d
-from gullyshift.garage import paint_shade
-from gullyshift.vehicle import damage_marks
+from gullyshift.car_mesh import damaged_mesh
 
 
 class Perspective:
@@ -36,6 +35,55 @@ class Perspective:
                     items.append((pos, tangent, side))
                     mark += spacing
             distance += length
+        # Seeded, world-space wear patches remain fixed to the road as the camera moves.
+        rng = random.Random(street.track.seed + 93)
+        self.road_wear = []
+        for i, a in enumerate(path):
+            b = path[(i + 1) % len(path)]
+            tangent = (b - a).normalize()
+            side = Vector2(-tangent.y, tangent.x)
+            for _ in range(max(1, int((b - a).length() / 12))):
+                center = a.lerp(b, rng.random()) + side * rng.uniform(
+                    -street.track.width * 0.43, street.track.width * 0.43
+                )
+                length, width = rng.uniform(2, 9), rng.uniform(0.4, 2.4)
+                points = [
+                    center - tangent * length - side * width,
+                    center + tangent * length - side * width * 0.5,
+                    center + tangent * length * 0.5 + side * width,
+                    center - tangent * length * 0.7 + side * width,
+                ]
+                self.road_wear.append(
+                    (center, points, rng.choice(((62, 66, 67), (48, 53, 55), (69, 71, 70))))
+                )
+        self.trees = []
+        for i, a in enumerate(path):
+            b = path[(i + 1) % len(path)]
+            tangent = (b - a).normalize()
+            side = Vector2(-tangent.y, tangent.x)
+            for distance in range(25, int((b - a).length()), 55):
+                for sign in (-1, 1):
+                    pos = (
+                        a
+                        + tangent * distance
+                        + side * sign * (street.track.width / 2 + rng.uniform(32, 55))
+                    )
+                    self.trees.append((pos, rng.uniform(20, 34), rng.random()))
+        self.tree_sprites = {}
+        for variant in range(3):
+            tree = pygame.Surface((64, 80), pygame.SRCALPHA)
+            pygame.draw.polygon(tree, (82, 67, 46), [(29, 80), (35, 80), (34, 38), (30, 38)])
+            for x, y, radius, color in (
+                (19, 36, 16, (54, 83, 56)),
+                (44, 32, 17, (65, 96, 62)),
+                (30, 23, 21, (77, 108, 69)),
+                (23, 15, 12, (90, 118, 73)),
+            ):
+                pygame.draw.circle(tree, color, (x + variant, y), radius)
+            for size in range(8, 161, 8):
+                self.tree_sprites[variant, size] = pygame.transform.smoothscale(
+                    tree, (round(size * 0.8), size)
+                )
         self.skyline = pygame.Surface((1280, 100), pygame.SRCALPHA)
         rng = random.Random(street.track.seed)
         x = 0
@@ -65,7 +113,18 @@ class Perspective:
                     self.skyline, color, [(tower - 2, 40), (tower + 3, 29), (tower + 8, 40)]
                 )
 
-    def render(self, target, car, heading, mode, rear, gate, effects=None, vehicles=()):
+    def render(
+        self,
+        target,
+        car,
+        heading,
+        mode,
+        rear,
+        gate,
+        effects=None,
+        vehicles=(),
+        camera_position=None,
+    ):
         forward = Vector2(math.cos(heading), math.sin(heading))
         if rear:
             forward = -forward
@@ -73,7 +132,9 @@ class Perspective:
             height, horizon = 65, 240
         else:
             distance, height, horizon = (100, 55, 220) if mode == 2 else (190, 95, 240)
-            origin = car.position - forward * distance
+            origin = (
+                camera_position if camera_position is not None else car.position
+            ) - forward * distance
         right = Vector2(-forward.y, forward.x)
         speed = car.speed_kmh
         # Widen the chase lens gradually as speed rises.
@@ -82,7 +143,7 @@ class Perspective:
         clip = target.get_clip()
         if effects and effects.shake:
             horizon += round(math.sin(effects.shake * 170) * effects.shake * 38)
-        target.fill((100, 111, 109))
+        target.fill((130, 151, 153))
         pan = round((heading % math.tau) / math.tau * 1280) % 1280
         target.blit(self.skyline, (-pan, horizon - 100))
         target.blit(self.skyline, (1280 - pan, horizon - 100))
@@ -131,6 +192,12 @@ class Perspective:
                 (width, d.ASPHALT, 0.4),
             ):
                 world(color, [a - sa * w, b - sb * w, b + sb * w, a + sa * w], z)
+        if self.street.quality:
+            for center, patch, color in self.road_wear:
+                rel = center - origin
+                depth = rel.dot(forward)
+                if 18 < depth < 650 and abs(rel.dot(right)) < depth * 1.2:
+                    world(color, patch, 0.65)
         for i, (pos, tangent, side) in enumerate(self.markings):
             depth = (pos - origin).dot(forward)
             if not 12 < depth < 1500:
@@ -230,6 +297,20 @@ class Perspective:
                 px = round(640 + x * focal / depth)
                 py = round(horizon + height * focal / depth)
                 target.blit(image, image.get_rect(midbottom=(px, py)))
+        if self.street.track.scenery is None:
+            for pos, tall, variation in sorted(
+                self.trees, key=lambda tree: (tree[0] - origin).dot(forward), reverse=True
+            ):
+                rel = pos - origin
+                depth = rel.dot(forward)
+                if not 20 < depth < 850 or abs(rel.dot(right)) > depth * 1.2:
+                    continue
+                x, _, _ = camera_point(pos, 0)
+                px = round(640 + x * focal / depth)
+                py = round(horizon + height * focal / depth)
+                size = max(8, min(160, round(tall * focal / depth * 1.6 / 8) * 8))
+                sprite = self.tree_sprites[min(2, int(variation * 3)), size]
+                target.blit(sprite, sprite.get_rect(midbottom=(px, py)))
         for pos, tangent, side in self.lamps if self.street.track.scenery is None else ():
             depth = (pos - origin).dot(forward)
             if not 15 < depth < 1000 or abs((pos - origin).dot(right)) > depth * 1.1 + 100:
@@ -272,134 +353,23 @@ class Perspective:
 
         def vehicle_model(car):
             f = Vector2(math.cos(car.heading), math.sin(car.heading))
-            s = Vector2(-f.y, f.x)
-            paint = car.appearance.color
-            length, width, height_scale = ((1, 1, 1), (0.88, 1.03, 1.18), (1.12, 0.96, 0.92))[
-                car.appearance.body
-            ]
-
-            def vehicle(color, coords):
-                polygon(
-                    color,
-                    [
-                        camera_point(
-                            car.position + f * x * length + s * y * width, z * height_scale
-                        )
-                        for x, y, z in coords
-                    ],
-                )
-
-            vehicle((25, 28, 27), [(-24, -13, 0), (24, -13, 0), (24, 13, 0), (-24, 13, 0)])
-            vehicle((135, 50, 24), [(-22, -10, 3), (-22, 10, 3), (-20, 10, 10), (-20, -10, 10)])
-            for side in (-10, 10):
-                vehicle(
-                    paint_shade(paint, 0.8),
-                    [(-22, side, 3), (22, side, 3), (20, side, 10), (-20, side, 10)],
-                )
-            for side in (-10.2, 10.2):
-                for axle in (-14, 13):
-                    for radius, color in ((1, (24, 27, 27)), (0.5, (130, 136, 126))):
-                        coords = [
-                            (
-                                axle + math.cos(i * math.tau / 12) * 5 * radius,
-                                side,
-                                4 + math.sin(i * math.tau / 12) * 5 * radius,
-                            )
-                            for i in range(12)
-                        ]
-                        vehicle(color, coords)
-                    if car.appearance.wheels != 1:
-                        count = 5 if car.appearance.wheels == 0 else 8
-                        for i in range(count):
-                            a = i * math.tau / count
-                            x = axle + math.cos(a) * 2.5
-                            z = 4 + math.sin(a) * 2.5
-                            vehicle(
-                                (60, 66, 63),
-                                [
-                                    (x - 0.7, side, z - 0.7),
-                                    (x + 0.7, side, z - 0.7),
-                                    (x + 0.7, side, z + 0.7),
-                                    (x - 0.7, side, z + 0.7),
-                                ],
-                            )
-            vehicle(
-                paint_shade(paint, 1), [(-20, -10, 10), (20, -10, 10), (20, 10, 10), (-20, 10, 10)]
-            )
-            # Separate cabin silhouettes for the coupe, tall hatch and saloon.
-            rear_base, rear_roof, front_roof, front_base, roof = (
-                (-14, -8, 0, 5, 17),
-                (-19, -16, 2, 7, 20),
-                (-13, -8, 2, 8, 16),
-            )[car.appearance.body]
-            vehicle(
-                (57, 75, 75),
+            side = Vector2(-f.y, f.x)
+            faces = []
+            for color, coords in damaged_mesh(car.appearance, car.damage):
+                vertices = [camera_point(car.position + f * x + side * y, z) for x, y, z in coords]
+                depth = sum(p[1] for p in vertices) / len(vertices)
+                faces.append((depth, color, vertices))
+            # Contact shadow sits on the road below the chassis.
+            world(
+                (35, 38, 36),
                 [
-                    (rear_base, -8, 10),
-                    (rear_base, 8, 10),
-                    (rear_roof, 7, roof),
-                    (rear_roof, -7, roof),
+                    car.position + f * x + side * y
+                    for x, y in ((-24, -12), (24, -12), (24, 12), (-24, 12))
                 ],
+                1.1,
             )
-            vehicle(
-                paint_shade(paint, 1),
-                [
-                    (rear_roof, -7, roof),
-                    (front_roof, -7, roof),
-                    (front_roof, 7, roof),
-                    (rear_roof, 7, roof),
-                ],
-            )
-            vehicle(
-                (48, 67, 70),
-                [
-                    (front_roof, -7, roof),
-                    (front_roof, 7, roof),
-                    (front_base, 8, 10),
-                    (front_base, -8, 10),
-                ],
-            )
-            for sign in (-1, 1):
-                vehicle(
-                    (53, 72, 73),
-                    [
-                        (rear_base + 1, sign * 8.1, 10.5),
-                        (rear_roof, sign * 7.1, roof - 1),
-                        (front_roof, sign * 7.1, roof - 1),
-                        (front_base - 1, sign * 8.1, 10.5),
-                    ],
-                )
-                pillar = (rear_roof + front_roof) / 2
-                vehicle(
-                    paint_shade(paint, 0.8),
-                    [
-                        (pillar, sign * 8.2, 10.5),
-                        (pillar, sign * 7.2, roof - 1),
-                        (pillar + 1, sign * 7.2, roof - 1),
-                        (pillar + 1, sign * 8.2, 10.5),
-                    ],
-                )
-            for y in (-8, 4):
-                vehicle((255, 92, 42), [(-22, y, 5), (-22, y + 4, 5), (-22, y + 4, 8), (-22, y, 8)])
-            vehicle((43, 42, 37), [(-22.2, -3, 4), (-22.2, 3, 4), (-22.2, 3, 7), (-22.2, -3, 7)])
-            if car.appearance.decal == 1:
-                for y in (-4, 2):
-                    vehicle(
-                        (236, 226, 196),
-                        [(-19, y, 10.3), (19, y, 10.3), (19, y + 2, 10.3), (-19, y + 2, 10.3)],
-                    )
-            elif car.appearance.decal == 2:
-                for y in (-10.1, 10.1):
-                    vehicle((236, 226, 196), [(-17, y, 5), (2, y, 5), (10, y, 9), (-9, y, 9)])
-            vehicle((78, 54, 36), [(-22, -11, 12), (-19, -11, 12), (-19, 11, 12), (-22, 11, 12)])
-            vehicle(
-                (250, 135, 57), [(-18, -8, 10.2), (-15, -8, 10.2), (-15, 8, 10.2), (-18, 8, 10.2)]
-            )
-            if car.damage.front >= 3 or car.damage.totaled:
-                vehicle((63, 57, 49), [(20.1, -9, 4), (20.1, 9, 4), (20.1, 8, 9), (20.1, -7, 7)])
-                vehicle((96, 76, 55), [(12, -7, 10.5), (20, -4, 10.5), (17, 5, 10.5)])
-            for color, coords in damage_marks(car.damage):
-                vehicle(color, coords)
+            for _, color, vertices in sorted(faces, key=lambda face: face[0], reverse=True):
+                polygon(color, vertices)
 
         visible = list(vehicles)
         if not rear:

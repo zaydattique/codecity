@@ -24,9 +24,9 @@ class Audio:
             rate, sample_format, channels = pygame.mixer.get_init()
             if sample_format != -16 or channels not in (1, 2):
                 return
-            pygame.mixer.set_num_channels(max(8, pygame.mixer.get_num_channels()))
-            pygame.mixer.set_reserved(6)
-            self.channels = [pygame.mixer.Channel(i) for i in range(6)]
+            pygame.mixer.set_num_channels(max(18, pygame.mixer.get_num_channels()))
+            pygame.mixer.set_reserved(17)
+            self.channels = [pygame.mixer.Channel(i) for i in range(17)]
             self.click = self._tone(rate, channels, 520, 0.075)
             self.engines = [
                 self._engine(rate, channels, pitch) for pitch in (42, 62, 85, 115, 150, 195)
@@ -113,45 +113,52 @@ class Audio:
         if not self.available:
             return
         self.cooldown = max(0, self.cooldown - dt)
+        pitches = (42, 62, 85, 115, 150, 195)
         for i in range(2):
-            channel = self.channels[i]
             car = cars[i] if i < len(cars) else None
             if car and car.impact_event > 1.5:
                 if self.volume and self.cooldown == 0:
-                    self.channels[2].play(self.impact)
-                    self.channels[2].set_volume(
+                    self.channels[12].play(self.impact)
+                    self.channels[12].set_volume(
                         self.volume * min(0.9, 0.25 + car.impact_event / 24)
                     )
                     self.cooldown = 0.25
                 car.impact_event = 0
+            bank = self.channels[i * 6 : i * 6 + 6]
             if not active or not car or self.volume == 0:
-                channel.stop()
-                self.buckets[i] = -1
+                for channel in bank:
+                    channel.stop()
                 self.boosting[i] = False
                 continue
+            frequency = max(pitches[0], min(pitches[-1], car.rpm / 60 * 2))
+            lower = max(n for n, pitch in enumerate(pitches) if pitch <= frequency)
+            upper = min(lower + 1, len(pitches) - 1)
+            fraction = (frequency - pitches[lower]) / max(1, pitches[upper] - pitches[lower])
             speed = car.velocity.length()
-            # Follow engine RPM and load, including shifts, rather than road speed.
-            frequency = max(42, car.rpm / 60 * 2)
-            pitches = (42, 62, 85, 115, 150, 195)
-            bucket = min(range(len(pitches)), key=lambda n: abs(pitches[n] - frequency))
-            if self.buckets[i] != bucket or not channel.get_busy():
-                channel.play(self.engines[bucket], loops=-1)
-                self.buckets[i] = bucket
-            ratio = max(0.75, min(1.25, frequency / pitches[bucket]))
-            # SDL_mixer has no pitch control. The closest sampled firing band is used.
-            load = min(1, speed / 180)
-            target = (0.13 + 0.19 * load) * min(1, ratio)
-            blend = 1 - math.exp(-dt / 0.08)
-            self.voice_levels[i] += (target - self.voice_levels[i]) * blend
-            channel.set_volume(self.volume * self.voice_levels[i] / (1 + 0.35 * (len(cars) - 1)))
+            target = 0.11 + 0.18 * car.throttle_load + min(0.04, speed / 5000)
+            self.voice_levels[i] += (target - self.voice_levels[i]) * (1 - math.exp(-dt / 0.08))
+            level = self.volume * self.voice_levels[i] / (1 + 0.35 * (len(cars) - 1))
+            for n, channel in enumerate(bank):
+                weight = (1 - fraction if n == lower else 0) + (fraction if n == upper else 0)
+                if weight > 0:
+                    if not channel.get_busy():
+                        channel.play(self.engines[n], loops=-1)
+                    channel.set_volume(level * weight)
+                else:
+                    channel.stop()
             if car.boosting and not self.boosting[i]:
-                self.channels[5].play(self.boost)
-                self.channels[5].set_volume(self.volume * 0.3)
+                self.channels[15].play(self.boost)
+                self.channels[15].set_volume(self.volume * 0.3)
             self.boosting[i] = car.boosting
-        tyres, ambience = self.channels[3:5]
+        tyre, ambience, surface = (self.channels[13], self.channels[14], self.channels[16])
+        slip = max((abs(c.slip_angle) for c in cars if c), default=0) if active else 0
+        target = min(1, max(0, (slip - 0.07) * 4))
+        self.tyre_level += (target - self.tyre_level) * (1 - math.exp(-dt / 0.12))
+        grass = active and any(c and c.surface == "grass" for c in cars)
         for channel, enabled, sound, volume in (
-            (tyres, active and any(c and c.sliding for c in cars), self.tyres, 0.16),
+            (tyre, active and self.tyre_level > 0.005, self.tyres, self.tyre_level * 0.22),
             (ambience, active and rain, self.rain, 0.12),
+            (surface, grass, self.rain, 0.20),
         ):
             if enabled and self.volume:
                 if not channel.get_busy():
@@ -160,7 +167,7 @@ class Audio:
             else:
                 channel.stop()
         if not active:
-            self.channels[5].stop()
+            self.channels[15].stop()
 
     def update_engine(self, speed, active):
         # Kept for callers that only need to silence audio.
