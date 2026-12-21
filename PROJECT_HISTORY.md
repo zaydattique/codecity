@@ -259,3 +259,12 @@ The 12 circuit configurations ranged from 84.15 to 196.11 FPS. The 16 local conf
 - Added RPM-band audio crossfades, throttle load, slip-based tyre gain and surface ambience.
 - Captured actual day, night rain and close chase frames in docs/visual. The before capture uses main at 913b284cf2c5f772a15e8937d07d3de58e21e75c.
 - Native laptop performance, sound, course duration and the ModernGL comparison remain unverified. See docs/PHASE8_VISUAL_AUDIO.md. Phase 9 has not started.
+
+
+## 2026-12-21: Phase 8 technical follow-up
+
+- Added persistent camera FOV, close chase default, animated steering wheels, brake lamps, distant car geometry, engine family approximations, scrape, wind and distinct impact audio.
+- Measured a scripted 64.442 second RWD saloon lap on Canal Ring. Captured actual day, rain, close and rear frames.
+- Ran the optional ModernGL probe on Linux EGL llvmpipe. It measured 4.60 FPS against 32.57 FPS for the software scene with readback and SDL presentation. Kept software rendering.
+- The final software benchmark at 720p measured 26.73 FPS high close and 24.26 FPS low close in the circuit scenario. The 60 FPS target remains unmet.
+- Passed 93 Linux tests, Ruff and an isolated offline wheel release check. Native laptop audio, input and frame times remain unverified. Phase 9 has not started.

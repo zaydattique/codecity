@@ -24,23 +24,32 @@ class Audio:
             rate, sample_format, channels = pygame.mixer.get_init()
             if sample_format != -16 or channels not in (1, 2):
                 return
-            pygame.mixer.set_num_channels(max(18, pygame.mixer.get_num_channels()))
-            pygame.mixer.set_reserved(17)
-            self.channels = [pygame.mixer.Channel(i) for i in range(17)]
+            pygame.mixer.set_num_channels(max(20, pygame.mixer.get_num_channels()))
+            pygame.mixer.set_reserved(19)
+            self.channels = [pygame.mixer.Channel(i) for i in range(19)]
             self.click = self._tone(rate, channels, 520, 0.075)
             self.engines = [
-                self._engine(rate, channels, pitch) for pitch in (42, 62, 85, 115, 150, 195)
+                [
+                    self._engine(rate, channels, pitch, family)
+                    for pitch in (42, 62, 85, 115, 150, 195)
+                ]
+                for family in range(3)
             ]
             self.tyres = self._squeal(rate, channels)
             self.rain = self._noise(rate, channels, 0.5, "rain")
             self.impact = self._noise(rate, channels, 0.22, "impact")
+            self.heavy_impact = self._thump(rate, channels)
+            self.scrape = self._noise(rate, channels, 0.35, "tyres")
+            self.wind = self._noise(rate, channels, 0.5, "rain")
+            self.scrape_level = 0.0
+            self.families = [-1, -1]
             self.boost = self._tone(rate, channels, 220, 0.19)
             self.available = True
         except pygame.error:
             pass
 
     @staticmethod
-    def _engine(rate, channels, pitch):
+    def _engine(rate, channels, pitch, family=0):
         # A periodic firing waveform with low harmonics and exhaust pulses.
         count = round(rate * 0.25)
         cycles = round(pitch * count / rate)
@@ -51,12 +60,27 @@ class Audio:
                 4400
                 * (
                     0.63 * math.sin(phase)
-                    + 0.27 * math.sin(2 * phase + 0.4)
+                    + (0.23 + family * 0.05) * math.sin(2 * phase + 0.4)
                     + 0.15 * math.sin(3 * phase + 0.8)
-                    + 0.09 * math.sin(5 * phase)
+                    + (0.07 + family * 0.03) * math.sin((5 + family) * phase)
                 )
             )
             samples.extend([value] * channels)
+        return pygame.mixer.Sound(buffer=samples)
+
+    @staticmethod
+    def _thump(rate, channels):
+        samples = array("h")
+        rng = random.Random(83)
+        count = round(rate * 0.5)
+        for i in range(count):
+            t = i / rate
+            envelope = min(1, t * 500) * math.exp(-t * 12)
+            signal = (
+                math.sin(math.tau * (70 * t - 35 * t * t)) * 0.7
+                + rng.uniform(-1, 1) * math.exp(-t * 55) * 0.3
+            )
+            samples.extend([int(9000 * signal * envelope)] * channels)
         return pygame.mixer.Sound(buffer=samples)
 
     @staticmethod
@@ -118,7 +142,9 @@ class Audio:
             car = cars[i] if i < len(cars) else None
             if car and car.impact_event > 1.5:
                 if self.volume and self.cooldown == 0:
-                    self.channels[12].play(self.impact)
+                    self.channels[12].play(
+                        self.heavy_impact if car.impact_event >= 8 else self.impact
+                    )
                     self.channels[12].set_volume(
                         self.volume * min(0.9, 0.25 + car.impact_event / 24)
                     )
@@ -130,6 +156,11 @@ class Audio:
                     channel.stop()
                 self.boosting[i] = False
                 continue
+            family = 0 if car.vehicle.mass < 1200 else 2 if car.vehicle.mass > 1500 else 1
+            if self.families[i] != family:
+                for channel in bank:
+                    channel.stop()
+                self.families[i] = family
             frequency = max(pitches[0], min(pitches[-1], car.rpm / 60 * 2))
             lower = max(n for n, pitch in enumerate(pitches) if pitch <= frequency)
             upper = min(lower + 1, len(pitches) - 1)
@@ -142,7 +173,7 @@ class Audio:
                 weight = (1 - fraction if n == lower else 0) + (fraction if n == upper else 0)
                 if weight > 0:
                     if not channel.get_busy():
-                        channel.play(self.engines[n], loops=-1)
+                        channel.play(self.engines[family][n], loops=-1)
                     channel.set_volume(level * weight)
                 else:
                     channel.stop()
@@ -164,6 +195,22 @@ class Audio:
                 if not channel.get_busy():
                     channel.play(sound, loops=-1)
                 channel.set_volume(self.volume * volume)
+            else:
+                channel.stop()
+        scrape = max((c.scrape_event for c in cars if c), default=0)
+        for car in cars:
+            if car:
+                car.scrape_event = 0
+        self.scrape_level += (min(1, scrape / 15) - self.scrape_level) * (1 - math.exp(-dt / 0.09))
+        speed = max((c.velocity.length() for c in cars if c), default=0)
+        for channel, sound, level in (
+            (self.channels[17], self.scrape, self.scrape_level * 0.25),
+            (self.channels[18], self.wind, min(0.10, speed / 4000)),
+        ):
+            if active and self.volume and level > 0.005:
+                if not channel.get_busy():
+                    channel.play(sound, loops=-1)
+                channel.set_volume(self.volume * level)
             else:
                 channel.stop()
         if not active:

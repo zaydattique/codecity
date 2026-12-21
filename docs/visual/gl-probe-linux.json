@@ -1,0 +1,20 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "gl_version": 450,
+  "frames": 300,
+  "resolution": [
+    1280,
+    720
+  ],
+  "backend": "egl",
+  "conditions": "Static solo scene, 30 warmup frames, readback and SDL presentation. GL is a prototype, not feature-equivalent to gameplay.",
+  "gl_prototype": {
+    "fps": 4.6,
+    "p95_ms": 523.852
+  },
+  "software": {
+    "fps": 32.57,
+    "p95_ms": 62.682
+  }
+}

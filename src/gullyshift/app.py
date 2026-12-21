@@ -159,6 +159,7 @@ class Game:
             "Rain" if self.settings.rain else "Dry",
             "Open",
             "On" if self.settings.assist else "Off",
+            ("Narrow", "Normal", "Wide")[self.settings.fov],
         ]
         for i, (name, value) in enumerate(
             zip(
@@ -170,13 +171,14 @@ class Game:
                     "Weather",
                     "Controls",
                     "Stability",
+                    "Camera FOV",
                 ),
                 values,
                 strict=True,
             )
         ):
-            y = 190 + i * 88 if i < 3 else 454 + (i - 3) * 48
-            height = 70 if i < 3 else 44
+            y = 190 + i * 88 if i < 3 else 454 + (i - 3) * 42
+            height = 70 if i < 3 else 40
             if i == self.setting:
                 pygame.draw.rect(c, d.PANEL, (64, y, 1144, height))
                 pygame.draw.rect(c, d.ORANGE, (64, y, 5, height))
@@ -191,12 +193,12 @@ class Game:
             "Up / Down  Select     Left / Right  Change     Enter  Open     Esc  Back",
             22,
             d.MUTED,
-            (64, 652),
+            (64, 686),
         )
         if self.message:
-            self.label(self.message[:90], 18, d.ORANGE, (64, 680))
+            self.label(self.message[:90], 18, d.ORANGE, (820, 686))
         elif not self.audio.available:
-            self.label("Audio device unavailable", 18, d.MUTED, (64, 680))
+            self.label("Audio device unavailable", 18, d.MUTED, (820, 686))
 
     def open_controls(self):
         self.controls_screen = ControlsScreen(self.bindings)
@@ -217,6 +219,7 @@ class Game:
             gate = race.gates[race.next_gate] if not race.finished else None
             top = 300 if camera.mode or (self.local_rear[i] and self.screen == "drive") else 240
             self.local_surface.set_clip((0, top, 1280, 360))
+            camera.fov = self.settings.fov
             camera.render(
                 self.local_surface,
                 car,
@@ -297,6 +300,7 @@ class Game:
             return
         c = self.canvas
         gate = self.race.gates[self.race.next_gate] if not self.race.finished else None
+        self.camera.fov = self.settings.fov
         self.camera.render(
             c,
             self.car,
@@ -656,6 +660,8 @@ class Game:
             self.settings.rain = not self.settings.rain
         elif self.setting == 6:
             self.settings.assist = not self.settings.assist
+        elif self.setting == 7:
+            self.settings.fov = (self.settings.fov + direction) % 3
         else:
             self.open_controls()
             return
@@ -751,9 +757,9 @@ class Game:
                 self.garage_error = self.garage.error
             elif self.screen == "settings":
                 if key in (pygame.K_UP, pygame.K_w):
-                    self.setting = (self.setting - 1) % 7
+                    self.setting = (self.setting - 1) % 8
                 elif key in (pygame.K_DOWN, pygame.K_s):
-                    self.setting = (self.setting + 1) % 7
+                    self.setting = (self.setting + 1) % 8
                 elif key in (pygame.K_RETURN, pygame.K_SPACE) and self.setting == 5:
                     self.open_controls()
                 elif key in (pygame.K_LEFT, pygame.K_a):
@@ -791,9 +797,9 @@ class Game:
                         self.profile = self.garage.profile
                         self.garage_error = self.garage.error
                     if self.screen == "settings" and 64 <= x <= 1208:
-                        for row in range(7):
-                            top = 190 + row * 88 if row < 3 else 454 + (row - 3) * 48
-                            height = 70 if row < 3 else 44
+                        for row in range(8):
+                            top = 190 + row * 88 if row < 3 else 454 + (row - 3) * 42
+                            height = 70 if row < 3 else 40
                             if top <= y < top + height:
                                 self.setting = row
                                 if row == 5:

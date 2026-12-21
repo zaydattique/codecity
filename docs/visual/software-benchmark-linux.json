@@ -1,0 +1,154 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "python": "3.12.16",
+  "pygame": "2.5.3",
+  "video": "dummy",
+  "conditions": "Canal Ring circuit with 3 rivals and 4 traffic cars, route-following test driver, 60 warmup frames, uncapped update and draw, no vsync requested",
+  "results": [
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "High",
+      "camera": "Isometric",
+      "frames": 300,
+      "fps": 50.13,
+      "median_ms": 16.578,
+      "p95_ms": 38.36
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "High",
+      "camera": "Chase",
+      "frames": 300,
+      "fps": 28.82,
+      "median_ms": 28.989,
+      "p95_ms": 65.3
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "High",
+      "camera": "Close",
+      "frames": 300,
+      "fps": 26.73,
+      "median_ms": 31.417,
+      "p95_ms": 61.317
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "High",
+      "camera": "Isometric",
+      "frames": 300,
+      "fps": 42.9,
+      "median_ms": 18.761,
+      "p95_ms": 48.929
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "High",
+      "camera": "Chase",
+      "frames": 300,
+      "fps": 20.59,
+      "median_ms": 40.533,
+      "p95_ms": 92.577
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "High",
+      "camera": "Close",
+      "frames": 300,
+      "fps": 20.35,
+      "median_ms": 40.714,
+      "p95_ms": 102.766
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "Low",
+      "camera": "Isometric",
+      "frames": 300,
+      "fps": 46.02,
+      "median_ms": 15.833,
+      "p95_ms": 41.846
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "Low",
+      "camera": "Chase",
+      "frames": 300,
+      "fps": 24.47,
+      "median_ms": 31.933,
+      "p95_ms": 100.658
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "Low",
+      "camera": "Close",
+      "frames": 300,
+      "fps": 24.26,
+      "median_ms": 32.786,
+      "p95_ms": 100.792
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "Low",
+      "camera": "Isometric",
+      "frames": 300,
+      "fps": 23.72,
+      "median_ms": 27.408,
+      "p95_ms": 99.917
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "Low",
+      "camera": "Chase",
+      "frames": 300,
+      "fps": 20.18,
+      "median_ms": 44.325,
+      "p95_ms": 93.459
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "Low",
+      "camera": "Close",
+      "frames": 300,
+      "fps": 27.3,
+      "median_ms": 32.131,
+      "p95_ms": 70.172
+    }
+  ]
+}

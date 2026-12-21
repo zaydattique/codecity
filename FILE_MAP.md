@@ -89,3 +89,7 @@
 - `scripts/capture_slice.py` captures a deterministic in-game frame.
 - `docs/visual/` contains actual before and after gameplay frames.
 - `docs/PHASE8_VISUAL_AUDIO.md` records the slice and outstanding acceptance checks.
+- `scripts/benchmark_gl.py` compares an optional textured GL prototype with software rendering.
+- `requirements-gl-probe.txt` pins optional research dependencies.
+- `scripts/measure_course.py` measures a simulated practice lap.
+- `tests/test_visual_audio.py` checks FOV persistence, mesh caching and audio events.

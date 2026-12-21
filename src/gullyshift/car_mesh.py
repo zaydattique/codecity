@@ -8,7 +8,7 @@ from gullyshift.vehicle import damage_marks
 
 
 @lru_cache(maxsize=96)
-def body_mesh(appearance):
+def body_mesh(appearance, wheels=True):
     faces = []
     paint = appearance.color
     dark = paint_shade(paint, 0.68)
@@ -86,21 +86,22 @@ def body_mesh(appearance):
             (-1, sign * 10.3, 9.7),
             (-4, sign * 10.3, 9.7),
         )
-        for axle in (-14, 13):
-            for radius, color, y in (
-                (5, trim, 10.4),
-                (3.1, (125, 132, 127), 10.5),
-                (1.1, trim, 10.6),
-            ):
-                points = [
-                    (
-                        axle + radius * math.cos(i * math.tau / 16),
-                        sign * y,
-                        4 + radius * math.sin(i * math.tau / 16),
-                    )
-                    for i in range(16)
-                ]
-                face(color, *points)
+        if wheels:
+            for axle in (-14, 13):
+                for radius, color, y in (
+                    (5, trim, 10.4),
+                    (3.1, (125, 132, 127), 10.5),
+                    (1.1, trim, 10.6),
+                ):
+                    points = [
+                        (
+                            axle + radius * math.cos(i * math.tau / 16),
+                            sign * y,
+                            4 + radius * math.sin(i * math.tau / 16),
+                        )
+                        for i in range(16)
+                    ]
+                    face(color, *points)
         face(
             (183, 48, 30),
             (-22.1, sign * 3, 6),
@@ -137,5 +138,30 @@ def body_mesh(appearance):
 
 
 def damaged_mesh(appearance, damage):
-    yield from body_mesh(appearance)
+    yield from body_mesh(appearance, wheels=False)
     yield from damage_marks(damage)
+
+
+@lru_cache(maxsize=96)
+def distant_mesh(appearance):
+    """Reduced body geometry for cars too small to show wheel detail."""
+    paint = appearance.color
+    dark = paint_shade(paint, 0.7)
+    light = paint_shade(paint, 1.1)
+    length, width, height = ((1, 1, 1), (0.88, 1.03, 1.18), (1.12, 0.96, 0.92))[appearance.body]
+    faces = (
+        (dark, ((-22, -10, 3), (22, -10, 3), (22, -9, 9), (-22, -9, 9))),
+        (dark, ((-22, 10, 3), (22, 10, 3), (22, 9, 9), (-22, 9, 9))),
+        (paint, ((-22, -9, 9), (22, -9, 9), (22, 9, 9), (-22, 9, 9))),
+        (dark, ((-22, -10, 3), (-22, 10, 3), (-22, 9, 9), (-22, -9, 9))),
+        (paint, ((22, -10, 3), (22, 10, 3), (22, 9, 9), (22, -9, 9))),
+        ((45, 67, 72), ((-15, -8, 10), (-15, 8, 10), (-8, 7, 17), (-8, -7, 17))),
+        ((45, 67, 72), ((5, -8, 10), (5, 8, 10), (0, 7, 17), (0, -7, 17))),
+        ((45, 67, 72), ((-15, -8, 10), (5, -8, 10), (0, -7, 17), (-8, -7, 17))),
+        ((45, 67, 72), ((-15, 8, 10), (5, 8, 10), (0, 7, 17), (-8, 7, 17))),
+        (light, ((-8, -7, 17), (0, -7, 17), (0, 7, 17), (-8, 7, 17))),
+    )
+    return tuple(
+        (color, tuple((x * length, y * width, z * height) for x, y, z in points))
+        for color, points in faces
+    )
