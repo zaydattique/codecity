@@ -439,7 +439,7 @@ class Camera:
         self.street = street
         self.center = street.point(car.position)
         self.heading = car.heading
-        self.mode = 0
+        self.mode = 1
         self.perspective = Perspective(street)
 
     def cycle(self):

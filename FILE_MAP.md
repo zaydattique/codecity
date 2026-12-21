@@ -83,3 +83,5 @@
 - tests/test_release.py verifies the real release check, error reporting and demo isolation.
 - tests/test_studio.py verifies editing, validation, persistence, rendering and actual test drives.
 - tests/test_sessions.py checks track geometry, autonomous races, mode rules, records and navigation.
+
+- `tests/test_feedback.py` verifies persistent damage and bounded impact feedback.
