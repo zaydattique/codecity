@@ -160,4 +160,4 @@ PROJECT_PLAN.md defines phase acceptance. FILE_MAP.md describes the source tree.
 
 ## Driving and roster upgrade
 
-Phase 8 added a chase-view visual and audio slice. Phase 9 adds six distinct vehicle profiles and original meshes, garage upgrades and save migration. See [vehicle verification](docs/PHASE9_ROSTER.md) for captures, references and measured handling. Native audio, subjective handling and laptop performance still need owner verification. The next planned work is Phase 10, the four city environments.
+Phase 8 added a chase-view visual and audio slice. Phase 9 adds six distinct vehicle profiles and original meshes, garage upgrades and save migration. See [vehicle verification](docs/PHASE9_ROSTER.md) for captures, references and measured handling. Native audio, subjective handling and laptop performance still need owner verification. Phase 10 adds four city circuits inspired by Lahore, Karachi, Islamabad and Murree. See [city verification](docs/PHASE10_CITIES.md) for routes, visuals, limitations and benchmarks.

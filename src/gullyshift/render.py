@@ -7,6 +7,15 @@ import pygame
 from pygame import Vector2
 
 from gullyshift import design as d
+from gullyshift.city_scene import (
+    THEMES,
+    hillside_terrain,
+    make_scene,
+    road_furniture,
+    road_signs,
+    sign_sprite,
+    waterside_strips,
+)
 from gullyshift.garage import Appearance
 from gullyshift.physics import Car
 from gullyshift.track import Track
@@ -34,15 +43,28 @@ class Street:
         self.offset = -low + Vector2(0, 120)
         size = (math.ceil(high.x - low.x), math.ceil(high.y - low.y + 240))
         self.surface = pygame.Surface(size).convert()
-        self.surface.fill(d.GROUND)
+        self.city_props = make_scene(track)
+        self.water_strips = waterside_strips(track)
+        self.furniture = road_furniture(track)
+        self.terrain = hillside_terrain(track)
+        self.signs = road_signs(track)
+        self.surface.fill(THEMES[track.id].ground if self.city_props else d.GROUND)
         self._ground()
+        for prop in self.terrain:
+            for color, vertices in prop.faces:
+                polygon(self.surface, color, [self.point(p) - Vector2(0, z) for p, z in vertices])
         self._road()
+        for prop in self.furniture:
+            for color, vertices in prop.faces:
+                polygon(self.surface, color, [self.point(p) - Vector2(0, z) for p, z in vertices])
         self._city()
 
     def point(self, p: Vector2) -> Vector2:
         return project(p) + self.offset
 
     def _ground(self):
+        for color, coords in self.water_strips:
+            polygon(self.surface, color, [self.point(p) for p in coords])
         for x in range(-350, 2051, 80):
             pygame.draw.line(
                 self.surface,
@@ -99,6 +121,14 @@ class Street:
                         2,
                     )
                 for side in (-1, 1):
+                    line = p + normal * (width - 2) * side
+                    pygame.draw.line(
+                        self.surface,
+                        (173, 168, 147),
+                        self.point(line),
+                        self.point(line + tangent * 30),
+                        1,
+                    )
                     edge = p + normal * (width + 8) * side
                     if int(start / 35) % 2 == 0:
                         pygame.draw.line(
@@ -158,6 +188,22 @@ class Street:
                 )
 
     def _city(self):
+        if self.city_props:
+            self.buildings = []
+            for prop in sorted(self.city_props, key=lambda p: p.center.x + p.center.y):
+                faces = []
+                for color, vertices in prop.faces:
+                    coords = [self.point(p) - Vector2(0, z) for p, z in vertices]
+                    depth = sum(p.x + p.y + z * 0.3 for p, z in vertices) / len(vertices)
+                    faces.append((depth, color, coords))
+                for _, color, coords in sorted(faces, key=lambda item: item[0]):
+                    polygon(self.surface, color, coords)
+            for sign in self.signs:
+                p = self.point(sign.center)
+                pygame.draw.line(self.surface, (63, 68, 60), p, p - Vector2(0, 32), 2)
+                sprite = sign_sprite(sign.label, 44, 16)
+                self.surface.blit(sprite, sprite.get_rect(midbottom=p - Vector2(0, 18)))
+            return
         if self.track.scenery is not None:
             from gullyshift.studio_art import image_sprite, scenery_faces
 

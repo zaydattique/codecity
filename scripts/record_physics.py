@@ -60,7 +60,9 @@ def main():
         pygame.font.init()
         game = Game(Settings(resolution=1, quality=0, volume=0), Path(directory) / "settings.json")
         game.event_mode = 2
-        game.event_track = 2
+        game.event_track = next(
+            i for i, track in enumerate(game.tracks) if track.id == "ring_express"
+        )
         encoder = subprocess.Popen(command, stdin=subprocess.PIPE)
         try:
             for speed in (60, 100, 140):

@@ -64,4 +64,6 @@ The 21 December owner playtest identifies quality gaps after Phase 6. Keep the c
 
 Implement one phase/checkpoint per tested PR. Preserve current working release, records and custom tracks. Do not mark upcoming phases complete until actual tests and human playtest gates are met. Maintain the original design constraints and licence register. No full open world, no mandatory heavy game engine, no fake gameplay screenshots.
 
-Phase 9 implements the six core vehicle checkpoints. See [roster evidence](docs/PHASE9_ROSTER.md) for measured handling and remaining human checks. Optional 9G is deferred. Phase 10 has not started.
+Phase 9 implements the six core vehicle checkpoints. See [roster evidence](docs/PHASE9_ROSTER.md) for measured handling and remaining human checks. Optional 9G is deferred.
+
+Phase 10 implements four closed city circuits with distinct scenery and route layouts. Murree uses a flat physics surface with visual hills. See [city verification](docs/PHASE10_CITIES.md) for automated checks and native acceptance limits. Phase 11 has not started.

@@ -13,6 +13,7 @@ from pygame import Vector2
 
 from gullyshift import design as d
 from gullyshift.audio import Audio
+from gullyshift.city_scene import THEMES
 from gullyshift.config import Settings, load_settings, save_settings, settings_path
 from gullyshift.controls import ControlsScreen, defaults, input_for, load_controls
 from gullyshift.effects import Effects
@@ -53,7 +54,10 @@ class Game:
         self.local_surface = pygame.Surface(d.SIZE).convert()
         self.local_cameras = []
         self.local_effects = []
-        self.builtin_tracks = load_tracks()
+        city_order = {track_id: i for i, track_id in enumerate(THEMES)}
+        self.builtin_tracks = tuple(
+            sorted(load_tracks(), key=lambda track: city_order.get(track.id, len(city_order)))
+        )
         self.track_directory = track_directory(path)
         self.tracks = self.builtin_tracks
         self.studio = None

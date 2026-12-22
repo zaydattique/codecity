@@ -1,0 +1,106 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "python": "3.12.16",
+  "pygame": "2.5.3",
+  "video": "dummy",
+  "conditions": "60 warmup, 300 uncapped frames, camera 2, 3 rivals, 4 traffic",
+  "results": [
+    {
+      "track": "canal_ring",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "High",
+      "weather": "Day dry",
+      "fps": 41.7,
+      "median_ms": 21.283,
+      "p95_ms": 42.01
+    },
+    {
+      "track": "karachi_seafront",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "High",
+      "weather": "Day dry",
+      "fps": 46.75,
+      "median_ms": 17.306,
+      "p95_ms": 39.439
+    },
+    {
+      "track": "islamabad_margalla",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "High",
+      "weather": "Day dry",
+      "fps": 35.34,
+      "median_ms": 24.203,
+      "p95_ms": 56.65
+    },
+    {
+      "track": "murree_hill",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "High",
+      "weather": "Day dry",
+      "fps": 38.85,
+      "median_ms": 21.853,
+      "p95_ms": 45.402
+    },
+    {
+      "track": "canal_ring",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "Low",
+      "weather": "Night rain",
+      "fps": 33.5,
+      "median_ms": 23.089,
+      "p95_ms": 56.006
+    },
+    {
+      "track": "karachi_seafront",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "Low",
+      "weather": "Night rain",
+      "fps": 41.98,
+      "median_ms": 22.336,
+      "p95_ms": 34.979
+    },
+    {
+      "track": "islamabad_margalla",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "Low",
+      "weather": "Night rain",
+      "fps": 37.77,
+      "median_ms": 24.791,
+      "p95_ms": 44.916
+    },
+    {
+      "track": "murree_hill",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "Low",
+      "weather": "Night rain",
+      "fps": 23.71,
+      "median_ms": 38.923,
+      "p95_ms": 60.729
+    }
+  ]
+}

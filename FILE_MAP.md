@@ -101,3 +101,13 @@
 - docs/roster/ contains four-angle vehicle sheets, driving frames, measured handling and Linux benchmark JSON.
 - scripts/capture_roster.py captures the live garage and driving views.
 - scripts/measure_roster.py measures identical fixed-step inputs across the roster.
+
+## Phase 10
+
+- data/karachi_seafront.json, data/islamabad_margalla.json and data/murree_hill.json define the new closed circuits.
+- src/gullyshift/city_scene.py builds original landmarks, signs, water, terrain and roadside furniture.
+- docs/PHASE10_CITIES.md records circuit features, reference sources and verification.
+- docs/cities/ contains real day and night-rain gameplay frames and the Linux benchmark reports.
+- scripts/capture_cities.py captures the four circuits.
+- scripts/benchmark_cities.py measures each circuit with rivals and traffic.
+- tests/test_cities.py checks scene geometry, barriers, modes, rendering and complete circuit races.

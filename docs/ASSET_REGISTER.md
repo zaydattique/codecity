@@ -24,3 +24,5 @@ No new imports. For each accepted item, add: local file, source URL, author, lic
 Phase 8 uses original procedural vehicle meshes, foliage, road wear and synthesized audio. The optional ModernGL probe uses generated texture data and imports no external art. The probe dependencies are listed in requirements-gl-probe.txt.
 
 Phase 9 vehicle geometry and synthesized engine families are original procedural work in body_styles.py, car_mesh.py and audio.py. Manufacturer reference links are listed in PHASE9_ROSTER.md. No manufacturer imagery or external audio is bundled.
+
+Phase 10 adds original procedural city geometry, road furniture and signs in city_scene.py. The reference links in PHASE10_CITIES.md describe geographic context only. No map tiles, third-party images or textures are bundled.
