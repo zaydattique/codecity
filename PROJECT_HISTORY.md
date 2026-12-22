@@ -290,3 +290,10 @@ The 12 circuit configurations ranged from 84.15 to 196.11 FPS. The 16 local conf
 
 - Measured the four-city circuit on INTEL(R) XEON(R) PLATINUM 8573C using SDL dummy video. High day and Low night-rain results are in docs/cities/benchmark-linux.json. The 60 FPS target remains unmet.
 - Ran the standard and local benchmarks with 300 frames per configuration. Reports are in docs/cities/benchmark-baseline-linux.json and benchmark-local-linux.json.
+
+## 2026-12-22: Phase 11 career
+
+- Added city career selection, drift practice, medal targets, circuit difficulty and itemised rewards.
+- Persisted wallet, medals and run receipts together. Preserved existing garage saves.
+- Ran four simulated time trials from a clean profile, bought the KE70 and verified the equipped car and wallet after restart.
+- Calibrated time targets using stock Alto reference laps. Native Windows input, audio and laptop performance remain unverified.

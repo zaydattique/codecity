@@ -3,20 +3,28 @@
 import pygame
 
 from gullyshift import design as d
+from gullyshift.career import gold_times, reward_hint
 from gullyshift.race import format_time
-from gullyshift.session import MODE_IDS, MODES
+from gullyshift.session import DIFFICULTIES, MODE_IDS, MODES
 
 
 class EventScreen:
-    def __init__(self, tracks, mode=0, track=0, records=False):
+    def __init__(self, tracks, mode=0, track=0, records=False, difficulty=1):
         self.tracks = tracks
         self.mode = min(mode, 2) if records else mode
         self.track = track
         self.focus = 0
         self.records = records
+        self.difficulty = difficulty
 
     def key(self, key):
-        if key == pygame.K_TAB:
+        if (
+            not self.records
+            and self.mode == 0
+            and key in (pygame.K_LEFTBRACKET, pygame.K_RIGHTBRACKET)
+        ):
+            self.difficulty = (self.difficulty + (1 if key == pygame.K_RIGHTBRACKET else -1)) % 3
+        elif key == pygame.K_TAB:
             self.focus = 1 - self.focus
         elif key in (pygame.K_UP, pygame.K_w, pygame.K_LEFT, pygame.K_a):
             self.move(-1)
@@ -48,6 +56,8 @@ class EventScreen:
             page = (self.track // 3 + (1 if x > 1155 else -1)) % ((len(self.tracks) + 2) // 3)
             self.track = page * 3
             self.focus = 1
+        elif not self.records and self.mode == 0 and 435 <= x <= 1230 and 552 <= y < 603:
+            self.difficulty = (self.difficulty + (1 if x >= 850 else -1)) % 3
         elif 950 <= x <= 1230 and 625 <= y <= 679:
             return True
         return False
@@ -121,7 +131,19 @@ class EventScreen:
                 "1 lap  /  Best time",
                 "3 laps  /  2 players",
             )
-            label(rules[self.mode], 32, d.WHITE, (435, 487))
+            label(rules[self.mode], 32, d.WHITE, (435, 449))
+            label(
+                reward_hint(MODE_IDS[self.mode]) if self.mode < 3 else reward_hint("local"),
+                22,
+                d.MUTED,
+                (435, 492),
+            )
+            if self.mode == 0:
+                label(
+                    f"[  {DIFFICULTIES[self.difficulty]}  ]  Difficulty", 26, d.ORANGE, (435, 540)
+                )
+            elif self.mode == 2 and track.id in gold_times():
+                label(f"Gold  {gold_times()[track.id]:.1f}s", 26, d.ORANGE, (435, 540))
         label("Tab  Focus     Arrows  Select     Esc  Back", 22, d.MUTED, (48, 674))
         if not self.records:
             pygame.draw.rect(canvas, d.ORANGE, (950, 625, 280, 54))

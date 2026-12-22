@@ -5,6 +5,7 @@ import copy
 import math
 import sys
 import tempfile
+import uuid
 from dataclasses import replace
 from pathlib import Path
 
@@ -13,6 +14,8 @@ from pygame import Vector2
 
 from gullyshift import design as d
 from gullyshift.audio import Audio
+from gullyshift.career import MEDALS, award, gold_times
+from gullyshift.career_ui import CareerScreen
 from gullyshift.city_scene import THEMES
 from gullyshift.config import Settings, load_settings, save_settings, settings_path
 from gullyshift.controls import ControlsScreen, defaults, input_for, load_controls
@@ -85,6 +88,9 @@ class Game:
             self.garage_error = "Garage save is invalid. Recover to keep a backup."
         self.garage = None
         self.reward = 0
+        self.receipt = None
+        self.rewards_enabled = True
+        self.difficulty = 1
         self.street = Street(self.track, settings.quality)
         self.car = self.make_car()
         self.camera = Camera(self.street, self.car)
@@ -131,7 +137,7 @@ class Game:
         self.label("DRIFT LEAGUE", 32, d.ORANGE, (49, 159))
         pygame.draw.line(c, d.LINE, (48, 221), (394, 221), 2)
         for i, title in enumerate(
-            ("Play", "Garage", "Settings", "Records", "Track Studio", "Quit")
+            ("Play", "Garage", "Settings", "Records", "Track Studio", "Career", "Quit")
         ):
             y = 244 + i * 52
             if i == self.selected:
@@ -139,10 +145,11 @@ class Game:
                 pygame.draw.rect(c, d.ORANGE, (40, y, 5, 46))
                 pygame.draw.polygon(c, d.ORANGE, [(365, y + 15), (375, y + 23), (365, y + 31)])
             self.label(title, 42, d.WHITE if i == self.selected else d.MUTED, (60, y + 4))
-        pygame.draw.line(c, d.LINE, (48, 566), (394, 566), 2)
-        self.label("ENTER  Select", 22, d.MUTED, (48, 588))
+        pygame.draw.line(c, d.LINE, (48, 610), (394, 610), 2)
+        self.label("ENTER  Select", 22, d.MUTED, (48, 620))
+        self.label(f"{self.profile.credits} CR", 32, d.ORANGE, (48, 650))
         if self.message:
-            self.label("Check Settings", 18, d.ORANGE, (48, 620))
+            self.label("Check Settings", 18, d.ORANGE, (200, 680))
         pygame.draw.rect(c, d.CHARCOAL, (440, 0, 840, 24))
         pygame.draw.rect(c, d.CHARCOAL, (440, 632, 840, 88))
         pygame.draw.rect(c, d.ORANGE, (466, 658, 5, 34))
@@ -440,8 +447,6 @@ class Game:
                 )
             self.label("Enter  Select", 22, d.MUTED, (80, 550))
             return
-        if self.reward:
-            self.label(f"+{self.reward} CR", 42, d.ORANGE, (1208, 61), "topright")
         pygame.draw.line(c, d.ORANGE, (64, 136), (1208, 136), 3)
         rows = [
             ("Total time", format_time(self.race.elapsed)),
@@ -451,30 +456,37 @@ class Game:
             ),
             ("Drift score", str(self.race.drift.total)),
         ]
+        if self.session.mode == "circuit":
+            rows.append(("Position", f"P{self.session.rank} / 4"))
         for i, (name, value) in enumerate(rows):
-            self.label(name, 32, d.MUTED, (80, 175 + i * 63))
-            self.label(value, 32, d.WHITE, (1180, 175 + i * 63), "topright")
-        if self.record_values:
-            self.label(
-                "Position" if self.session.mode == "circuit" else "Personal best drift",
-                26,
-                d.MUTED,
-                (80, 363),
-            )
-            self.label(
-                f"P{self.session.rank} / 4"
-                if self.session.mode == "circuit"
-                else str(self.record_values.get("best_drift", 0)),
-                26,
-                d.ORANGE,
-                (1180, 363),
-                "topright",
-            )
+            y = 175 + i * 60
+            self.label(name, 26, d.MUTED, (80, y))
+            self.label(value, 32, d.WHITE, (585, y - 2), "topright")
+        pygame.draw.rect(c, d.PANEL, (630, 160, 578, 366))
+        self.label("Race rewards", 32, d.WHITE, (652, 178))
+        if self.receipt:
+            self.label(MEDALS[self.receipt.medal], 26, d.ORANGE, (1186, 182), "topright")
+            names = {
+                "base": "Finish",
+                "position": "Position",
+                "clean": "Clean run",
+                "tier": "Medal / score",
+                "first": "First event",
+            }
+            parts = [(names[k], v) for k, v in self.receipt.parts.items() if v]
+            for i, (name, value) in enumerate(parts):
+                y = 226 + i * 40
+                self.label(name, 26, d.MUTED, (652, y))
+                self.label(f"+{value} CR", 26, d.WHITE, (1186, y), "topright")
+            self.label(f"Earned  +{self.reward} CR", 32, d.ORANGE, (652, 434))
+        else:
+            self.label("No career reward", 26, d.MUTED, (652, 235))
+        self.label(f"Wallet  {self.profile.credits} CR", 26, d.WHITE, (652, 482))
         for i, text in enumerate(("Restart", "Track Studio" if self.test_track else "Main menu")):
             self.label(text, 32, d.ORANGE if i == self.selected else d.MUTED, (80, 435 + i * 53))
         self.label("Enter  Select", 22, d.MUTED, (80, 550))
         if self.result_message:
-            self.label(self.result_message, 22, d.ORANGE, (80, 610))
+            self.label(self.result_message[:100], 22, d.ORANGE, (80, 610))
 
     def local_results(self):
         c = self.canvas
@@ -516,6 +528,8 @@ class Game:
             self.controls_screen.draw(self.canvas, self.label)
         elif self.screen == "studio":
             self.studio.draw(self.canvas, self.label)
+        elif self.screen == "career":
+            self.career.draw(self.canvas, self.label)
         elif self.screen == "garage":
             self.garage.draw(self.canvas, self.label)
         elif self.screen in ("events", "records"):
@@ -572,6 +586,7 @@ class Game:
                 self.car,
                 "time_trial" if self.test_track else MODE_IDS[self.event_mode],
                 wet=self.settings.rain,
+                difficulty=self.difficulty,
             )
         self.weather = Weather(self.settings.quality)
         self.local_rear = [False, False]
@@ -581,6 +596,8 @@ class Game:
         self.result_message = ""
         self.record_values = {}
         self.reward = 0
+        self.receipt = None
+        self.run_id = uuid.uuid4().hex
         self.accumulator = 0
         self.screen = "drive"
         self.selected = 0
@@ -589,7 +606,9 @@ class Game:
         self.audio.select()
         if self.screen == "menu":
             if self.selected == 0:
-                self.event_screen = EventScreen(self.tracks, self.event_mode, self.event_track)
+                self.event_screen = EventScreen(
+                    self.tracks, self.event_mode, self.event_track, difficulty=self.difficulty
+                )
                 self.screen = "events"
             elif self.selected == 1:
                 self.garage = GarageScreen(
@@ -606,6 +625,9 @@ class Game:
             elif self.selected == 4:
                 self.studio = Studio(self.track_directory)
                 self.screen = "studio"
+            elif self.selected == 5:
+                self.career = CareerScreen(self.tracks, self.profile)
+                self.screen = "career"
             else:
                 self.running = False
         elif self.screen == "results":
@@ -645,8 +667,15 @@ class Game:
 
     def begin_event(self):
         self.test_track = None
+        self.difficulty = self.event_screen.difficulty
         self.event_mode = self.event_screen.mode
         self.event_track = self.event_screen.track
+        self.audio.select()
+        self.start()
+
+    def begin_career(self):
+        self.test_track = None
+        self.event_track, self.event_mode = self.career.selection()
         self.audio.select()
         self.start()
 
@@ -737,15 +766,22 @@ class Game:
                     self.screen, self.selected = "pause", 0
                 elif self.screen == "pause":
                     self.screen = "drive"
-                elif self.screen in ("settings", "results", "garage", "events", "records"):
+                elif self.screen in (
+                    "settings",
+                    "results",
+                    "garage",
+                    "events",
+                    "records",
+                    "career",
+                ):
                     self.screen, self.selected = (
                         "menu",
-                        {"garage": 1, "settings": 2, "records": 3}.get(self.screen, 0),
+                        {"garage": 1, "settings": 2, "records": 3, "career": 5}.get(self.screen, 0),
                     )
                 else:
                     self.running = False
             elif self.screen in ("menu", "pause", "results"):
-                count = {"results": 2, "menu": 6, "pause": 3}[self.screen]
+                count = {"results": 2, "menu": 7, "pause": 3}[self.screen]
                 if key in (pygame.K_UP, pygame.K_w):
                     self.selected = (self.selected - 1) % count
                 elif key in (pygame.K_DOWN, pygame.K_s):
@@ -755,6 +791,9 @@ class Game:
             elif self.screen in ("events", "records"):
                 if self.event_screen.key(key) and self.screen == "events":
                     self.begin_event()
+            elif self.screen == "career":
+                if self.career.key(key):
+                    self.begin_career()
             elif self.screen == "garage":
                 self.garage.key(key)
                 self.profile = self.garage.profile
@@ -788,6 +827,7 @@ class Game:
                 "garage",
                 "events",
                 "records",
+                "career",
             ) and hasattr(self, "viewport"):
                 x, y = event.pos
                 if self.viewport.collidepoint(x, y):
@@ -796,6 +836,8 @@ class Game:
                     if self.screen in ("events", "records"):
                         if self.event_screen.click(x, y) and self.screen == "events":
                             self.begin_event()
+                    if self.screen == "career" and self.career.click(x, y):
+                        self.begin_career()
                     if self.screen == "garage":
                         self.garage.click(x, y)
                         self.profile = self.garage.profile
@@ -820,8 +862,8 @@ class Game:
                         self.selected = min(1, int((y - 435) // 53))
                         self.activate()
                     if self.screen == "menu" and 40 <= x <= 400:
-                        for i in range(6):
-                            if 244 + i * 52 <= y <= 290 + i * 52:
+                        for i in range(7):
+                            if 244 + i * 52 <= y < 290 + i * 52:
                                 self.selected = i
                                 self.activate()
                                 break
@@ -876,19 +918,29 @@ class Game:
                     self.entries = load_events(self.events_path)
                 except (OSError, ValueError) as exc:
                     self.result_message = f"Could not save records: {exc}"
-                if self.session.mode != "circuit":
+                if not self.rewards_enabled or self.track.id not in gold_times():
                     break
                 if self.garage_error:
                     self.result_message = "Garage reward could not be saved"
                 else:
                     updated = copy.deepcopy(self.profile)
-                    reward = updated.reward(self.race.drift.total)
-                    try:
-                        save_profile(self.garage_path, updated, self.catalog)
-                        self.profile = updated
-                        self.reward = reward
-                    except (OSError, ValueError) as exc:
-                        self.result_message = f"Could not save garage reward: {exc}"
+                    receipt = award(
+                        updated,
+                        self.run_id,
+                        self.track.id,
+                        self.session.mode,
+                        self.race,
+                        self.session.rank,
+                        gold_times()[self.track.id],
+                    )
+                    if receipt:
+                        try:
+                            save_profile(self.garage_path, updated, self.catalog)
+                            self.profile = updated
+                            self.receipt = receipt
+                            self.reward = receipt.total
+                        except (OSError, ValueError) as exc:
+                            self.result_message = f"Could not save garage reward: {exc}"
                 break
         cars = (
             tuple(
@@ -939,6 +991,7 @@ def main():
         settings, warning = Settings(), str(exc)
         print(warning, file=sys.stderr)
     game = Game(settings, path)
+    game.rewards_enabled = not args.demo
     game.message = warning
     demo = None
     if args.demo:

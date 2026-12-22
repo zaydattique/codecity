@@ -111,3 +111,14 @@
 - scripts/capture_cities.py captures the four circuits.
 - scripts/benchmark_cities.py measures each circuit with rivals and traffic.
 - tests/test_cities.py checks scene geometry, barriers, modes, rendering and complete circuit races.
+
+## Phase 11
+
+- src/gullyshift/career.py calculates medals and validates idempotent reward receipts.
+- src/gullyshift/career_ui.py provides city and event selection.
+- data/career.json contains built-in time trial Gold targets.
+- scripts/verify_career.py exercises real time trials, purchase and restart.
+- tests/test_career.py checks payouts, isolation, persistence and difficulty.
+- docs/PHASE11_CAREER.md records economy rules and verification limits.
+- docs/career/phase11-career.mp4 records the real final time trial, reward and purchase flow.
+- docs/career/benchmark-*-linux.json records headless circuit and local frame times.

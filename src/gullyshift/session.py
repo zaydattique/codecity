@@ -14,6 +14,7 @@ from gullyshift.vehicle import GRAVITY, METRES_PER_UNIT, VEHICLES, clamp
 MODES = ("Circuit Race", "Drift Challenge", "Time Trial")
 MODE_IDS = ("circuit", "drift", "time_trial")
 DRIFT_SECONDS = 90
+DIFFICULTIES = ("Casual", "Street", "Expert")
 
 
 def angle_difference(a: float, b: float) -> float:
@@ -172,10 +173,12 @@ def resolve_contact(a: Car, b: Car, previous_a=None, previous_b=None, dt=0):
 
 
 class Session:
-    def __init__(self, track: Track, player: Car, mode: str = "circuit", wet=False):
+    def __init__(self, track: Track, player: Car, mode: str = "circuit", wet=False, difficulty=1):
         if mode not in MODE_IDS:
             raise ValueError("Invalid race mode")
         self.track, self.player, self.mode = track, player, mode
+        if type(difficulty) is not int or not 0 <= difficulty < len(DIFFICULTIES):
+            raise ValueError("Invalid difficulty")
         self.wet = wet
         self.race = Race(
             track,
@@ -197,7 +200,9 @@ class Session:
                     vehicle=VEHICLES[catalog[i + 2].id],
                     appearance=Appearance(paint=i + 1, body=catalog[i + 2].body, decal=i % 3),
                 )
-                self.rivals.append(Driver(car, lane, pace, Race(track, countdown=0)))
+                self.rivals.append(
+                    Driver(car, lane, pace * (0.88, 1, 1.08)[difficulty], Race(track, countdown=0))
+                )
         if mode in ("circuit", "drift"):
             for i, fraction in enumerate((0.18, 0.39, 0.62, 0.83)):
                 pos, tangent = track.sample(track.length * fraction)

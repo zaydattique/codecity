@@ -161,3 +161,9 @@ PROJECT_PLAN.md defines phase acceptance. FILE_MAP.md describes the source tree.
 ## Driving and roster upgrade
 
 Phase 8 added a chase-view visual and audio slice. Phase 9 adds six distinct vehicle profiles and original meshes, garage upgrades and save migration. See [vehicle verification](docs/PHASE9_ROSTER.md) for captures, references and measured handling. Native audio, subjective handling and laptop performance still need owner verification. Phase 10 adds four city circuits inspired by Lahore, Karachi, Islamabad and Murree. See [city verification](docs/PHASE10_CITIES.md) for routes, visuals, limitations and benchmarks.
+
+## Career
+
+Open Career to select a city event or Drift Practice. Use Tab, arrows and Enter to select, and Esc to return. Play also supports all tracks. In Circuit Race, use [ and ] to change rival difficulty. Results show earned credits and the wallet. Garage purchases and medals persist locally. Custom tracks, test drives, demo and local races do not award career credits.
+
+Run `python scripts/verify_career.py` for an isolated career playthrough. See [career verification](docs/PHASE11_CAREER.md) for scoring and test limits.

@@ -80,6 +80,7 @@ class Race:
     next_gate: int = 1
     finished: bool = False
     dnf: bool = False
+    clean: bool = True
     lap_times: list[float] = field(default_factory=list)
     drift: DriftScore = field(default_factory=DriftScore)
 
@@ -93,6 +94,8 @@ class Race:
             self.dnf = self.finished = True
             self.drift.clear_chain()
             return
+        if car.impact > 1 or car.damage.condition < 100 or car.damage.scratches > 0:
+            self.clean = False
         self.elapsed += dt
         self.lap_elapsed += dt
         self.drift.step(
