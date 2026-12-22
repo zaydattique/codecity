@@ -43,7 +43,14 @@ def run_check(report_path: Path, capture_dir: Path | None = None) -> bool:
         pygame.font.init()
         report["video_driver"] = pygame.display.get_driver()
         root = resource_root()
-        for name in ("assets/barlow-bold.b85", "assets/OFL.txt", "data/cars.json"):
+        for name in (
+            "assets/barlow-bold.b85",
+            "assets/OFL.txt",
+            "data/cars.json",
+            "assets/aggregate.rgba",
+            "assets/directions.png",
+            *(f"assets/body-{i}.gsm" for i in range(6)),
+        ):
             require((root / name).is_file(), f"Missing resource: {name}")
         record("bundled resources")
         with tempfile.TemporaryDirectory(prefix="gullyshift-check-") as directory:

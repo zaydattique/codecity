@@ -232,17 +232,17 @@ def body(mesh, appearance):
             x = t * half_length
             curve(
                 [
-                    (x - 0.4, s * sw * w, 2),
-                    (x, s * sw * w * 1.002, h * sz * 0.81),
-                    (x, s * sw * w * 0.967, h * sz * 0.976),
+                    (x - 0.4, s * sw * w * 1.012, 2),
+                    (x, s * sw * w * 1.016, h * sz * 0.81),
+                    (x, s * sw * w * 0.995, h * sz * 0.976),
                 ],
-                0.066,
-                rubber,
+                0.085,
+                (77, 52, 42),
                 0,
                 0,
             )
             if t < 0:
-                mesh.box(x + 0.64, s * sw * w - 0.17, h * sz - 0.99, 1.55, 0.34, 0.27, chrome, 8)
+                mesh.box(x + 0.64, s * sw * w - 0.21, h * sz - 1.08, 1.55, 0.42, 0.34, chrome, 8)
         x, y, z = side(0.89, 0.17)
         mesh.box(
             x - 0.4, min(y, s * (w + 0.57)), z - 0.35, 0.64, abs(y - s * (w + 0.57)), 0.38, rubber
@@ -381,7 +381,7 @@ def body(mesh, appearance):
                     4,
                 )
             glazing.append(
-                [fascia(s * (cy + (y - cy) * 0.94), cz + (z - cz) * 0.94, 0.446) for y, z in shape]
+                [fascia(s * (cy + (y - cy) * 0.94), cz + (z - cz) * 0.94, 0.432) for y, z in shape]
             )
     if appearance.decal == 2:
         for s in (-1, 1):

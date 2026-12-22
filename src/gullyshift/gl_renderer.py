@@ -9,9 +9,18 @@ import moderngl
 import pygame
 from pygame import Vector2
 
+from gullyshift import meshpack
 from gullyshift.avenue import Planting, streetscape
-from gullyshift.city_scene import THEMES, make_scene, place, sign_sprite, waterside_strips
-from gullyshift.materials import FRAGMENT, RESOLVE, VERTEX, asphalt
+from gullyshift.city_scene import (
+    SIGN_LABELS,
+    THEMES,
+    make_scene,
+    place,
+    road_signs,
+    waterside_strips,
+)
+from gullyshift.materials import FRAGMENT, RESOLVE, VERTEX
+from gullyshift.resources import resource_root
 from gullyshift.studio_art import image_sprite, scenery_faces
 from gullyshift.track import visual_path
 from gullyshift.vehicle_geometry import DIMENSIONS, body
@@ -280,7 +289,9 @@ def wheel_mesh(style, wheels):
 
 
 def vehicle_body(appearance):
-    return body(Mesh(), appearance).weld()
+    if appearance.decal:
+        return body(Mesh(), appearance).weld()
+    return meshpack.load(Mesh(), appearance)
 
 
 def crown(mesh, center, z, radius, height, color):
@@ -433,14 +444,21 @@ def world_mesh(street, atlas):
             for z in range(10, int(h) - 6, 12):
                 mesh.box(p.x + 2, p.y - 0.2, z, w - 4, 0.4, 4, (73, 92, 94), 3)
                 mesh.box(p.x + 2, p.y + d, z, w - 4, 0.4, 4, (73, 92, 94), 3)
-    for sign in street.signs:
-        p = sign.center
+    labels = [label for group in SIGN_LABELS.values() for label in group]
+    signs = road_signs(scene_track) if themed_custom else street.signs
+    board = pygame.image.load(str(resource_root() / "assets/directions.png")) if signs else None
+    for sign in signs:
+        p = sign.center.copy()
         tangent = sign.direction
         side = Vector2(-tangent.y, tangent.x)
-        mesh.box(p.x - 1, p.y - 1, 0, 2, 2, 33, (71, 77, 77))
-        a, b = p - side * 17, p + side * 17
-        uv = atlas.add(sign_sprite(sign.label, 128, 48))
-        mesh.face([(*a, 22), (*b, 22), (*b, 34), (*a, 34)], (255, 255, 255), 6, uv)
+        p += side * 16
+        mesh.box(p.x - 1, p.y - 1, 0, 2, 2, 59, (84, 89, 87))
+        mount = p + side * 27
+        mesh.face([(*p, 57), (*mount, 57), (*mount, 59), (*p, 59)], (85, 94, 92))
+        p = mount - tangent
+        a, b = p - side * 24, p + side * 24
+        uv = atlas.add(board.subsurface((0, labels.index(sign.label) * 128, 256, 128)))
+        mesh.face([(*a, 45), (*b, 45), (*b, 69), (*a, 69)], (255, 255, 255), 6, uv)
     for item in track.scenery or ():
         if item["kind"] == "image":
             p = Vector2(item["x"], item["y"])
@@ -512,9 +530,11 @@ class Renderer:
         self.sky_quad = self.ctx.simple_vertex_array(self.sky_program, self.quad, "p")
         self.ui = self.ctx.texture((1280, 720), 4)
         self.ui.filter = (moderngl.LINEAR, moderngl.LINEAR)
-        self.grain = self.ctx.texture((256, 256), 4, asphalt())
+        self.grain = self.ctx.texture(
+            (256, 256), 4, (resource_root() / "assets/aggregate.rgba").read_bytes()
+        )
         self.grain.build_mipmaps()
-        self.grain.anisotropy = min(8.0, self.ctx.max_anisotropy)
+        self.grain.anisotropy = min(4.0, self.ctx.max_anisotropy)
         self.program["grain"] = 0
         self.program["atlas"] = 1
         self.program["depths"] = 2
@@ -745,8 +765,13 @@ class Renderer:
             distance, height = (58, 17.7) if camera.mode == 2 else (100, 38)
             # Reduce chase reach when the proposed eye lies beyond a road edge.
             eye = car.position - f * (distance + camera.lag) + Vector2(-f.y, f.x) * camera.offset
-            if camera.street.track.nearest(eye)[2] > camera.street.track.width * 0.65:
-                eye = car.position - f * min(distance, 45)
+            for _ in range(5):
+                if camera.street.track.nearest(eye)[2] <= camera.street.track.width * 0.53:
+                    break
+                if eye.distance_to(car.position) < 49:
+                    height += 4
+                    break
+                eye = eye.lerp(car.position, 0.16)
         if showcase is not None:
             f = f.rotate_rad(showcase)
             eye = car.position - f * 49
@@ -808,9 +833,11 @@ class Renderer:
                 draw_world(1)
                 self.depth.use(2)
                 p["shadows"] = 1
-            if wet or city in ("karachi_seafront", "canal_ring"):
+            if wet or (settings.quality == 1 and city in ("karachi_seafront", "canal_ring")):
                 self.grain.use(3)
                 self.reflection_fb.use()
+                factor = 1.0 if settings.quality == 1 else 0.5
+                self.ctx.viewport = (0, 0, int(640 * factor), int(360 * factor))
                 self.ctx.clear(*sky)
                 draw_world(2)
                 self.reflected.use(3)

@@ -155,7 +155,7 @@ class Audio:
         scrape = max((c.scrape_event for c in players), default=0)
         for car in players:
             car.impact_event = car.scrape_event = 0.0
-        if not active and impact < 1.5:
+        if not active and impact < 1.5 and not (players and self.crash > 0.002):
             if not self.idle:
                 for channel in self.channels[:2]:
                     channel.stop()
@@ -169,6 +169,14 @@ class Audio:
             for channel in self.channels[:2]:
                 channel.stop()
             return
+        # Never advance oscillator phase for blocks SDL cannot accept. Keep both
+        # buses on the same clock, with one bounded block in reserve.
+        if not self.capture:
+            if any(ch.get_queue() for ch in self.channels[:2]):
+                self.crash = max(self.crash, min(1.0, impact / 14))
+                self.scrape_level = max(self.scrape_level, min(1.0, scrape / 11))
+                return
+            n = max(n, round(self.rate * 0.031))
         motors = [0.0] * n
         if active:
             for i, car in enumerate(cars):
@@ -226,7 +234,7 @@ class Audio:
             hit += 3200 * self.shift * (sin(485 * t) + 0.32 * noise)
             self.crash *= decay
             self.shift *= decay * decay
-            engine.append(int(motors[i] * self.volume * self.engine))
+            engine.append(int(max(-16000, min(16000, motors[i])) * self.volume * self.engine))
             fx.append(
                 int(
                     16300 * math.tanh((hit + contact + squeal) / 16300) * self.volume * self.effects

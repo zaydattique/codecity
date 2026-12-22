@@ -174,7 +174,7 @@ void main(){
  if(m==10){nl=.64;}
  float day=(1.-night)*(1.-wet*.62);
  vec3 direct=vec3(1.39,1.12,.84)*day;
- vec3 ambient=mix(vec3(.23,.29,.37),vec3(.11,.154,.25),night);
+ vec3 ambient=mix(vec3(.23,.29,.37),vec3(.128,.174,.265),night);
  if(indoors==1)ambient=vec3(.48,.5,.55);
  vec3 col=albedo*ambient*ao*(.68+.32*N.z);
  col+=direct*vis*nl*(albedo*(1.-metal)+D*G*F*.51);
@@ -198,7 +198,7 @@ void main(){
     if(road){
         if(mirrors==1){
             vec2 uv=(gl_FragCoord.xy-view.xy)/view.zw;
-            env=mix(env,linearize(texture(reflection,clamp(uv+ripple*.23,.002,.998)).rgb),.91);
+            env=mix(env,linearize(texture(reflection,clamp(uv+ripple*.23,.004,.996)*(quality==2?.5:1.)).rgb),.91);
         }
         col=mix(col,env,puddle*(.33+.58*rim));
         col+=vec3(.32,.004,.002)*wet*(1.-smoothstep(0.,6.,abs(s-6.)))
