@@ -297,3 +297,14 @@ The 12 circuit configurations ranged from 84.15 to 196.11 FPS. The 16 local conf
 - Persisted wallet, medals and run receipts together. Preserved existing garage saves.
 - Ran four simulated time trials from a clean profile, bought the KE70 and verified the equipped car and wallet after restart.
 - Calibrated time targets using stock Alto reference laps. Native Windows input, audio and laptop performance remain unverified.
+
+## 2026-12-23: Phases 12–13 release candidate
+
+- Re-fetched Phase 11 main at `01c55300401cab0993c03080b3969075838247da`. Implemented a Python-owned OpenGL renderer with original indexed 3D chassis/wheels, real scene geometry, wet highlights, bounded effects, context recreation and software fallback.
+- Added the themed guided Studio starter, automatic checkpoints, validation highlighting, keyboard controls and draft recovery. Existing JSON, race rules, fixed-step physics, save IDs and career receipts remain compatible.
+- Refined synthesized audio families and tyre tone; native physical audio has not been auditioned. Preserved existing vehicle dynamics except signed reverse wheel animation. Murree remains flat physics.
+- 150 baseline tests and 155 candidate tests passed. After the release-check context cleanup, all 8 focused release and upgrade tests passed and Ruff lint/format passed.
+- Fresh isolated offline Linux wheel installation, release check and Linux executable build verified. Native SDL offscreen OpenGL release check re-opened both resolutions using llvmpipe; hardware Windows build and laptop use remain unverified.
+- Actual moving 22.67-second silent capture and six-car/four-city stills produced. Clean career script earned 1,400 CR, purchased the 900 CR KE70-inspired car, and retained 500 CR.
+- Compared actual frames against the reference: the new renderer has genuine depth and closer camera but stylised angular bodywork, sparse facades, simple materials and approximate highlights are still materially below the requested reference. Performance on CPU OpenGL missed the targets; no claim of 60 FPS on physical hardware. Do not mark visual quality or phase acceptance complete.
+- See [release candidate evidence](docs/PHASE12_13_RELEASE.md) for conditions, check output and remaining gaps.

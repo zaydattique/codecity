@@ -1,0 +1,49 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "pygame": "2.5.3",
+  "video": "dummy",
+  "conditions": "High quality, 26 markets, 60 warmup, 300 frames",
+  "results": [
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "screen": "Studio",
+      "fps": 290.99,
+      "median_ms": 2.936,
+      "p95_ms": 5.547
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "screen": "Test Drive",
+      "fps": 65.62,
+      "median_ms": 13.948,
+      "p95_ms": 21.404
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "screen": "Studio",
+      "fps": 172.35,
+      "median_ms": 5.23,
+      "p95_ms": 8.993
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "screen": "Test Drive",
+      "fps": 51.39,
+      "median_ms": 18.02,
+      "p95_ms": 26.024
+    }
+  ]
+}

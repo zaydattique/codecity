@@ -1,0 +1,92 @@
+[
+  {
+    "clip": "lahore-software",
+    "frames": 72,
+    "speed_min": 39,
+    "speed_max": 48,
+    "sliding_frames": 0,
+    "post_18_sliding_frames": 0,
+    "condition": 100,
+    "dnf": false
+  },
+  {
+    "clip": "lahore-opengl",
+    "frames": 72,
+    "speed_min": 39,
+    "speed_max": 48,
+    "sliding_frames": 0,
+    "post_18_sliding_frames": 0,
+    "condition": 100,
+    "dnf": false
+  },
+  {
+    "clip": "karachi_seafront-wet",
+    "frames": 60,
+    "speed_min": 42,
+    "speed_max": 48,
+    "sliding_frames": 0,
+    "post_18_sliding_frames": 0,
+    "condition": 100,
+    "dnf": false
+  },
+  {
+    "clip": "islamabad_margalla-dry",
+    "frames": 60,
+    "speed_min": 47,
+    "speed_max": 51,
+    "sliding_frames": 0,
+    "post_18_sliding_frames": 0,
+    "condition": 100,
+    "dnf": false
+  },
+  {
+    "clip": "murree_hill-dry",
+    "frames": 60,
+    "speed_min": 37,
+    "speed_max": 46,
+    "sliding_frames": 0,
+    "post_18_sliding_frames": 0,
+    "condition": 100,
+    "dnf": false
+  },
+  {
+    "clip": "handbrake-release",
+    "frames": 100,
+    "speed_min": 1,
+    "speed_max": 99,
+    "sliding_frames": 49,
+    "post_18_sliding_frames": 41,
+    "condition": 90.49573662379197,
+    "dnf": false
+  },
+  {
+    "clip": "scrape",
+    "frames": 36,
+    "speed_min": 26,
+    "speed_max": 31,
+    "sliding_frames": 1,
+    "post_18_sliding_frames": 0,
+    "condition": 98.61178803976152,
+    "dnf": false
+  },
+  {
+    "clip": "major-impact",
+    "frames": 36,
+    "speed_min": 0,
+    "speed_max": 0,
+    "sliding_frames": 0,
+    "post_18_sliding_frames": 0,
+    "condition": 0,
+    "dnf": true
+  },
+  {
+    "clip": "studio-test-drive",
+    "frames": 48,
+    "speed_min": 27,
+    "speed_max": 27,
+    "sliding_frames": 0,
+    "post_18_sliding_frames": 0,
+    "condition": 100,
+    "dnf": false
+  }
+]

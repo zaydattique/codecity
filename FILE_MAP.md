@@ -122,3 +122,13 @@
 - docs/PHASE11_CAREER.md records economy rules and verification limits.
 - docs/career/phase11-career.mp4 records the real final time trial, reward and purchase flow.
 - docs/career/benchmark-*-linux.json records headless circuit and local frame times.
+
+## Phases 12–13 candidate
+
+- `src/gullyshift/gl_renderer.py`: OpenGL 3.3 indexed scene/vehicle meshes, procedural materials, HUD compositor, shadows, rain, cache and explicit capture.
+- `src/gullyshift/vehicle_geometry.py`: original six dimension-based body forms and separate wheels.
+- `src/gullyshift/app.py`: OpenGL selection, software fallback and window/context lifecycle.
+- `src/gullyshift/studio_data.py` and `studio_ui.py`: v2 optional theme, v1 compatibility, guided starter, draft recovery and segment validation.
+- `scripts/verify_upgrade.py`: matched uncapped render/update benchmarks and real native moving capture.
+- `tests/test_upgrade.py`: mesh integrity, signed wheel rotation, theme validation, draft recovery and invalid segment checks.
+- `docs/PHASE12_13_RELEASE.md` and `docs/release-qa/`: actual implementation and QA evidence; large captures are delivered separately, not checked into source.

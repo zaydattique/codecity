@@ -26,3 +26,27 @@ Phase 8 uses original procedural vehicle meshes, foliage, road wear and synthesi
 Phase 9 vehicle geometry and synthesized engine families are original procedural work in body_styles.py, car_mesh.py and audio.py. Manufacturer reference links are listed in PHASE9_ROSTER.md. No manufacturer imagery or external audio is bundled.
 
 Phase 10 adds original procedural city geometry, road furniture and signs in city_scene.py. The reference links in PHASE10_CITIES.md describe geographic context only. No map tiles, third-party images or textures are bundled.
+
+## Phase 12–13 original assets and runtime dependencies
+
+All new meshes/materials/audio are generated from source, authored for GULLYSHIFT. No downloaded manufacturer photos, commercial game meshes, map tiles, external audio or private comparison frames are redistributed. Overall dimensions are factual references, not an asset licence. Cabin/bumper/wheel shapes, dimensions of artistic details, physics ratings and engine tones are game interpretation.
+
+| Body reference | Source | Overall length × width × height (mm), wheelbase |
+| --- | --- | --- |
+| Alto 660 Pakistan | https://suzukipakistan.com/api/media/file/Alto%20Specification%20Sheet.pdf | 3395 × 1475 × 1490, 2460 |
+| Wagon R Pakistan | https://suzukipakistan.com/Media/Brochure%20Automobile/WagonR%20Brochure%20Oct%202023.pdf | 3600 × 1475 × 1670, 2400 |
+| Cultus Pakistan | https://suzukipakistan.com/api/media/file/Cultus%20Specification%20Sheet-2.pdf | 3600 × 1600 × 1540, 2425 |
+| Toyota Corolla KE70 | Toyota 75 years vehicle lineage, representative 1300 Standard 2-door | 4050 × 1610 × 1385, 2400; four-door artistic interpretation, not exact specifications |
+| Toyota Mark II X100 JZX100 | Toyota 75 years vehicle lineage | 4760 × 1755 × 1400, 2730 |
+| Toyota Mark X GRX120 250G | Toyota 75 years vehicle lineage | 4730 × 1775 × 1435, 2850 |
+
+See PHASE9_ROSTER.md for Toyota source links. Existing vehicle simulation is game-tuned.
+
+| Original code/asset | SHA-256 |
+| --- | --- |
+| src/gullyshift/gl_renderer.py | 5191be85e7d4800b5c02d62a2923f351c89d5d12ab6199aa6ec09d4af2c0ded3 |
+| src/gullyshift/vehicle_geometry.py | 2fee8e92a482eed464f0515c718893cdd0bff25ff2efb51056e7b24c4a51a006 |
+| src/gullyshift/audio.py | aef249d519d14513e173c075ff37b00a4fbb1384551a60fc6b75981d5780edc4 |
+| assets/barlow-bold.b85 (existing OFL font) | 8bd1574b1e9eeea86e309e4deeb53736a4ad1e0aafc9b36cb48e23e88c6b2f6e |
+
+ModernGL 5.13.0 and glcontext 3.0.0 now pinned runtime dependencies (MIT); source links and packaged licences in scripts/THIRD_PARTY.txt and wheel metadata. No API or runtime internet required. Barlow Condensed remains OFL; Pygame CE LGPL notice continues to be distributed. Local user-provided PNGs are validated and are not shipped with the package.
