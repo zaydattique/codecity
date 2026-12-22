@@ -49,6 +49,7 @@ class Game:
         self.canvas = self.make_canvas()
         self.fonts = {size: load_font(size) for size in (18, 22, 26, 32, 42, 64, 78)}
         self.audio = Audio(settings.volume)
+        self.audio.configure(settings)
         self.controls_path = path.with_name("controls.json")
         try:
             self.bindings = load_controls(self.controls_path)
@@ -192,7 +193,14 @@ class Game:
         c.fill(d.CHARCOAL)
         if self.gpu:
             self.gpu.drive(
-                (440, 24, 840, 608), self.camera, self.car, None, (), None, self.settings
+                (440, 24, 840, 608),
+                self.camera,
+                self.car,
+                None,
+                (),
+                None,
+                self.settings,
+                showcase=0.63 + math.sin(pygame.time.get_ticks() * 0.0003) * 0.19,
             )
             c.fill((0, 0, 0, 0), (440, 24, 840, 608))
         else:
@@ -236,6 +244,9 @@ class Game:
             "Open",
             "On" if self.settings.assist else "Off",
             ("Narrow", "Normal", "Wide")[self.settings.fov],
+            f"{self.settings.engine}%",
+            f"{self.settings.effects}%",
+            f"{self.settings.music}%",
         ]
         for i, (name, value) in enumerate(
             zip(
@@ -248,13 +259,16 @@ class Game:
                     "Controls",
                     "Stability",
                     "Camera FOV",
+                    "Engine",
+                    "Effects",
+                    "Menu music",
                 ),
                 values,
                 strict=True,
             )
         ):
-            y = 190 + i * 88 if i < 3 else 454 + (i - 3) * 42
-            height = 70 if i < 3 else 40
+            y = 185 + i * 44
+            height = 42
             if i == self.setting:
                 pygame.draw.rect(c, d.PANEL, (64, y, 1144, height))
                 pygame.draw.rect(c, d.ORANGE, (64, y, 5, height))
@@ -377,10 +391,10 @@ class Game:
             height = max(p.y for p in path) - top
             scale = min(132 / max(width, 1), 100 / max(height, 1))
             self.route_transform = (left, top, scale)
-            self.route_image = pygame.Surface((152, 120))
-            self.route_image.fill(d.CHARCOAL)
+            self.route_image = pygame.Surface((152, 120), pygame.SRCALPHA)
             points = [(10 + (p.x - left) * scale, 10 + (p.y - top) * scale) for p in path]
-            pygame.draw.lines(self.route_image, d.MUTED, True, points, 3)
+            pygame.draw.lines(self.route_image, d.CHARCOAL, True, points, 9)
+            pygame.draw.lines(self.route_image, d.WHITE, True, points, 4)
         canvas.blit(self.route_image, (1108, 530))
         left, top, scale = self.route_transform
         p = self.car.position
@@ -421,20 +435,26 @@ class Game:
                 self.session.vehicles,
             )
             self.weather.draw(c, self.settings.lighting, self.settings.rain, self.camera, self.car)
-        pygame.draw.rect(c, d.CHARCOAL, (20, 20, 166, 102))
-        pygame.draw.rect(c, d.ORANGE, (20, 20, 4, 102))
-        self.label(str(self.car.speed_kmh), 42, d.WHITE, (35, 24))
-        self.label("REVERSE" if self.car.reversing else "KM/H", 18, d.MUTED, (36, 76))
-        self.label("NITRO", 18, d.ORANGE if self.car.boosting else d.MUTED, (165, 76), "topright")
-        pygame.draw.rect(c, d.LINE, (36, 103, 130, 7))
-        pygame.draw.rect(c, d.ORANGE, (36, 103, round(130 * self.car.nitro / 100), 7))
+        # Compact dial, perimeter tachometer and independent reserve.
+        center = (142, 590)
+        pygame.draw.circle(c, d.CHARCOAL, center, 108)
+        for i in range(32):
+            unit = Vector2(1, 0).rotate(142 + i * 8.25)
+            color = (d.ORANGE if i > 25 else d.WHITE) if i / 32 < self.car.rpm / 6800 else d.LINE
+            pygame.draw.line(c, color, center + unit * (83 if i % 4 else 77), center + unit * 95, 5)
+        self.label(str(self.car.speed_kmh), 78, d.WHITE, (142, 572), "center")
+        self.label("KM/H", 18, d.MUTED, (142, 611), "center")
         self.label(
-            f"G{self.car.gear}  {int(self.car.rpm)} RPM  BODY {int(self.car.damage.condition)}%",
-            18,
-            d.WHITE,
-            (30, 128),
+            "R" if self.car.reversing else f"G{self.car.gear}", 32, d.ORANGE, (142, 644), "center"
         )
-        pygame.draw.rect(c, d.CHARCOAL, (1032, 20, 228, 102))
+        self.label(f"{int(self.car.rpm)} RPM", 18, d.MUTED, (142, 674), "center")
+        pygame.draw.polygon(c, d.CHARCOAL, [(25, 23), (265, 23), (238, 89), (25, 89)])
+        self.label(f"BODY   {int(self.car.damage.condition)}%", 22, d.WHITE, (40, 31))
+        self.label("NITRO", 18, d.ORANGE, (40, 59))
+        pygame.draw.rect(c, d.LINE, (101, 66, 122, 6))
+        pygame.draw.rect(c, d.ORANGE, (101, 66, round(122 * self.car.nitro / 100), 6))
+        pygame.draw.polygon(c, d.CHARCOAL, [(1000, 20), (1260, 20), (1260, 127), (1030, 127)])
+        pygame.draw.line(c, d.ORANGE, (1000, 20), (1030, 127), 4)
         if self.session.mode == "drift":
             self.label("DRIFT CHALLENGE", 22, d.WHITE, (1048, 26))
         elif self.session.mode == "circuit":
@@ -459,10 +479,6 @@ class Game:
             d.MUTED,
             (1048, 97),
         )
-        # RPM segments remain readable at both supported resolutions.
-        for i in range(16):
-            color = d.ORANGE if i / 16 < self.car.rpm / 6800 else d.LINE
-            pygame.draw.rect(c, color, (30 + i * 9, 151, 7, 4))
         self.route_map(c)
         if self.race.drift.total or self.session.mode == "drift":
             self.label(
@@ -473,27 +489,8 @@ class Game:
                 d.ORANGE,
                 (36, 164),
             )
-        pygame.draw.rect(c, d.CHARCOAL, (20, 664, 720, 36))
-        b = self.bindings[0]
-
-        def key(action):
-            return pygame.key.name(b[action]).upper()
-
-        self.label(
-            f"{key('accelerate')} / {key('brake')} Drive    "
-            f"{key('drift')} Drift    {key('nitro')} Nitro    "
-            f"{key('camera')} Camera    Esc Pause",
-            18,
-            d.WHITE,
-            (30, 670),
-        )
-        self.label(
-            "Rear" if self.rear else Camera.MODES[self.camera.mode],
-            22,
-            d.WHITE,
-            (1248, 669),
-            "topright",
-        )
+        if self.rear:
+            self.label("Rear", 22, d.WHITE, (1248, 669), "topright")
         if self.race.countdown > 0:
             self.label(str(math.ceil(self.race.countdown)), 78, d.WHITE, (640, 260), "center")
         elif self.race.elapsed < 0.7:
@@ -536,6 +533,15 @@ class Game:
             self.local_results()
             return
         if self.race.dnf:
+            if self.gpu:
+                wreck = copy.copy(self.car)
+                wreck.position = Vector2()
+                wreck.heading = 0
+                rect = (460, 225, 734, 366)
+                self.gpu.garage(
+                    rect, wreck, 2.36 if wreck.damage.front >= wreck.damage.rear else 0.6
+                )
+                c.fill((0, 0, 0, 0), rect)
             self.label("DNF  /  Restart to race again", 32, d.ORANGE, (80, 175))
             pygame.draw.line(c, d.ORANGE, (64, 136), (1208, 136), 3)
             for i, text in enumerate(
@@ -854,6 +860,13 @@ class Game:
             self.settings.rain = not self.settings.rain
         elif self.setting == 6:
             self.settings.assist = not self.settings.assist
+        elif self.setting >= 8:
+            field = ("engine", "effects", "music")[self.setting - 8]
+            setattr(
+                self.settings,
+                field,
+                max(0, min(100, getattr(self.settings, field) + direction * 5)),
+            )
         elif self.setting == 7:
             self.settings.fov = (self.settings.fov + direction) % 3
         else:
@@ -876,7 +889,7 @@ class Game:
             self.effects = Effects(self.settings.quality)
             self.hero = self._hero_scene()
         self.weather = Weather(self.settings.quality)
-        self.audio.set_volume(self.settings.volume)
+        self.audio.configure(self.settings)
         self.audio.select()
 
     def event(self, event):
@@ -960,9 +973,9 @@ class Game:
                 self.garage_error = self.garage.error
             elif self.screen == "settings":
                 if key in (pygame.K_UP, pygame.K_w):
-                    self.setting = (self.setting - 1) % 8
+                    self.setting = (self.setting - 1) % 11
                 elif key in (pygame.K_DOWN, pygame.K_s):
-                    self.setting = (self.setting + 1) % 8
+                    self.setting = (self.setting + 1) % 11
                 elif key in (pygame.K_RETURN, pygame.K_SPACE) and self.setting == 5:
                     self.open_controls()
                 elif key in (pygame.K_LEFT, pygame.K_a):
@@ -1003,9 +1016,9 @@ class Game:
                         self.profile = self.garage.profile
                         self.garage_error = self.garage.error
                     if self.screen == "settings" and 64 <= x <= 1208:
-                        for row in range(8):
-                            top = 190 + row * 88 if row < 3 else 454 + (row - 3) * 42
-                            height = 70 if row < 3 else 40
+                        for row in range(11):
+                            top = 185 + row * 44
+                            height = 42
                             if top <= y < top + height:
                                 self.setting = row
                                 if row == 5:
@@ -1029,9 +1042,10 @@ class Game:
                                 break
 
     def update(self, elapsed: float, controls: Input, controls2: Input | None = None):
+        self.audio.menu(self.screen in ("menu", "settings", "garage"))
         if self.screen == "garage":
             keys = pygame.key.get_pressed()
-            self.garage.angle += (int(keys[pygame.K_e]) - int(keys[pygame.K_q])) * elapsed
+            self.garage.angle += (int(keys[pygame.K_e]) - int(keys[pygame.K_q]) or 0.21) * elapsed
         if self.screen != "drive":
             self.accumulator = 0
             self.audio.update_game([], False)
@@ -1115,6 +1129,7 @@ class Game:
             self.race.countdown <= 0 and self.screen == "drive",
             self.settings.rain,
             min(max(elapsed, 0), 0.1),
+            () if local else self.session.vehicles,
         )
 
 
