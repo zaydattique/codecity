@@ -33,309 +33,366 @@ DIMENSIONS = (
 
 
 def body(mesh, appearance):
-    spec = DIMENSIONS[appearance.body]
-    length, width, height = spec.length / 2, spec.width / 2, spec.height
-    belt = height * spec.belt
+    """Loft measured section drawings, then fit glazing and coachwork."""
+    import math
+
+    from gullyshift.coachwork import DRAWINGS
+
+    k = appearance.body
+    drawing = DRAWINGS[k]
+    spec = DIMENSIONS[k]
+    half_length, w, h = spec.length / 2 - 0.37, spec.width / 2, spec.height
     paint = appearance.color
-    black = (29, 32, 35)
-    glass = (47, 66, 72)
-    silver = (174, 182, 183)
-    rear, roof_rear, roof_front, front = spec.cabin
-    # Closely spaced cross-sections preserve separate nose/tail and pronounced arches.
-    positions = sorted(
-        set(
-            [
-                -1,
-                -0.98,
-                -0.94,
-                -0.88,
-                -0.76,
-                -0.58,
-                -0.4,
-                -0.2,
-                0,
-                0.2,
-                0.4,
-                0.58,
-                0.76,
-                0.88,
-                0.94,
-                0.98,
-                1,
-            ]
-            + [
-                (a + s) / length
-                for a in (-spec.wheelbase / 2, spec.wheelbase / 2)
-                for s in (
-                    -spec.radius - 0.4,
-                    -spec.radius * 0.7,
-                    0,
-                    spec.radius * 0.7,
-                    spec.radius + 0.4,
-                )
-                if -length < a + s < length
-            ]
+    rubber = (19, 22, 25)
+    chrome = (174, 182, 184)
+    smoked = (37, 57, 68)
+    face = mesh.face
+
+    def section(t):
+        stations = drawing.sections
+        for a, b in zip(stations, stations[1:], strict=False):
+            if t <= b[0] + 1e-6:
+                f = (t - a[0]) / (b[0] - a[0])
+                return tuple(a[i] + f * (b[i] - a[i]) for i in range(1, 4))
+        raise ValueError(t)
+
+    def strip(row, next_row, color=paint, material=2):
+        for i in range(len(row) - 1):
+            face((row[i], next_row[i], next_row[i + 1], row[i + 1]), color, material)
+
+    def curve(points, width, color=chrome, mat=8, axis=2):
+        strip(
+            points,
+            [tuple(val + width * (j == axis) for j, val in enumerate(p)) for p in points],
+            color,
+            mat,
         )
-    )
 
-    def shell(t):
-        x = t * length
-        end = abs(t)
-        shoulder = width * (1 - 0.10 * max(0, (end - 0.76) / 0.24) ** 2)
-        top = belt
-        if t > front:
-            top = belt + (height * spec.nose - belt) * ((t - front) / (1 - front)) ** 1.2
-        elif t < rear:
-            top = belt + (height * spec.tail - belt) * ((rear - t) / (rear + 1))
-        # Cut arches into side skirt rather than pushing tyres through the panels.
-        lower = height * 0.13
-        for axle in (-spec.wheelbase / 2, spec.wheelbase / 2):
-            distance = abs(x - axle)
-            radius = spec.radius + 0.37
-            if distance < radius:
-                lower = max(lower, spec.radius + (radius**2 - distance**2) ** 0.5)
-        lower = min(lower, top - 0.38)
-        return [
-            (x, -shoulder * 0.90, lower),
-            (x, -shoulder, lower + 0.22),
-            (x, -shoulder, top - 0.55),
-            (x, -shoulder * 0.95, top - 0.12),
-            (x, -shoulder * 0.76, top),
-            (x, 0, top + 0.16),
-            (x, shoulder * 0.76, top),
-            (x, shoulder * 0.95, top - 0.12),
-            (x, shoulder, top - 0.55),
-            (x, shoulder, lower + 0.22),
-            (x, shoulder * 0.90, lower),
-        ]
-
-    # Run full continuous body shell; roof and glass form distinct surfaces.
-    rings = [shell(t) for t in positions]
-    for a, b in zip(rings, rings[1:], strict=False):
-        for i in range(len(a) - 1):
-            mesh.face((a[i], b[i], b[i + 1], a[i + 1]), paint, 2)
-    for ring in (rings[0], rings[-1]):
-        mesh.face(ring, paint, 2)
-
-    def panel(points, color=paint, material=2):
-        mesh.face(points, color, material)
-
-    # Glass flows through separate windscreen, rear window and side windows;
-    # frame bars remain in the body colour.
-    roof_width = width * (0.77 if appearance.body >= 3 else 0.84)
-    cabin_width = width * 0.91
-    for side in (-1, 1):
-        a = (rear * length, side * cabin_width, belt + 0.1)
-        b = (roof_rear * length, side * roof_width, height - 0.35)
-        c = (roof_front * length, side * roof_width, height - 0.35)
-        d = (front * length, side * cabin_width, belt + 0.1)
-        panel((a, b, c, d), black, 3)
-
-        def lerp(p, q, t):
-            return tuple(v + (w - v) * t for v, w in zip(p, q, strict=True))
-
-        # Individual side glazing with pillars, framing and a separate quarter-light.
-        for lo, hi in ((0.045, 0.48), (0.53, 0.94)):
-            p, q = lerp(a, d, lo), lerp(a, d, hi)
-            r, s = lerp(b, c, hi), lerp(b, c, lo)
-            panel(
-                tuple(
-                    (x, y + side * 0.045, z)
-                    for x, y, z in (
-                        lerp(p, s, 0.10),
-                        lerp(q, r, 0.10),
-                        lerp(r, q, 0.08),
-                        lerp(s, p, 0.08),
-                    )
-                ),
-                glass,
-                3,
-            )
-        panel((lerp(a, d, 0.48), lerp(a, d, 0.53), lerp(b, c, 0.53), lerp(b, c, 0.48)), paint, 2)
-        # door gaps/trim and handles on both sides
-        for t in (-0.08, 0.39):
-            x = t * length
-            panel(
+    def ellipsoid(c, r, color, mat):
+        rows = []
+        for i in range(7):
+            a = math.pi * (i + 0.025) / 6.05
+            rows.append(
                 [
-                    (x, side * (width + 0.04), 2.25),
-                    (x + 0.11, side * (width + 0.04), 2.25),
-                    (x + 0.11, side * (width + 0.04), belt - 0.6),
-                    (x, side * (width + 0.04), belt - 0.6),
-                ],
-                black,
+                    (
+                        c[0] + r[0] * math.sin(a) * math.cos(j * math.pi / 6),
+                        c[1] + r[1] * math.sin(a) * math.sin(j * math.pi / 6),
+                        c[2] + r[2] * math.cos(a),
+                    )
+                    for j in range(13)
+                ]
             )
-            mesh.box(x - 2, side * width - 0.15, belt - 0.83, 1.6, 0.30, 0.33, silver, 2)
-        mesh.box(
-            front * length - 1.2, side * (width + 0.35) - 0.6, belt + 0.7, 2.1, 1.2, 0.85, paint, 2
+        for a, b in zip(rows, rows[1:], strict=False):
+            strip(a, b, color, mat)
+
+    # Arches and pressed character lines.
+    positions = {x[0] for x in drawing.sections}
+    axle = spec.wheelbase / 2
+    rad = spec.radius + 0.39
+    for direction in (-1, 1):
+        positions.update(
+            (direction * axle + rad * math.cos(i * math.pi / 16)) / half_length for i in range(17)
         )
-        panel(
-            [
-                (front * length - 1.25, side * (width + 0.35) - 0.45, belt + 0.8),
-                (front * length - 1.25, side * (width + 0.35) + 0.45, belt + 0.8),
-                (front * length - 1.25, side * (width + 0.35) + 0.45, belt + 1.45),
-                (front * length - 1.25, side * (width + 0.35) - 0.45, belt + 1.45),
-            ],
-            glass,
-            3,
-        )
-    for bottom, top in ((rear, roof_rear), (front, roof_front)):
-        panel(
-            [
-                (bottom * length, -cabin_width, belt + 0.12),
-                (bottom * length, cabin_width, belt + 0.12),
-                (top * length, roof_width, height - 0.4),
-                (top * length, -roof_width, height - 0.4),
-            ],
-            glass,
-            3,
-        )
-        # Narrow frame across base of glazing, distinct deck line.
-        panel(
-            [
-                (bottom * length - 0.07, -cabin_width, belt + 0.13),
-                (bottom * length - 0.07, cabin_width, belt + 0.13),
-                (bottom * length + 0.12, cabin_width, belt + 0.25),
-                (bottom * length + 0.12, -cabin_width, belt + 0.25),
-            ],
-            black,
-        )
-    # Raised curved roof using a transverse crown and rounded leading edges.
-    for i in range(8):
-        y0 = -roof_width + 2 * roof_width * i / 8
-        y1 = -roof_width + 2 * roof_width * (i + 1) / 8
-        z0 = height - 0.35 * (y0 / roof_width) ** 2
-        z1 = height - 0.35 * (y1 / roof_width) ** 2
-        panel(
-            [
-                (roof_rear * length, y0, z0),
-                (roof_front * length, y0, z0),
-                (roof_front * length, y1, z1),
-                (roof_rear * length, y1, z1),
+        positions.update((direction * axle + side * (rad + 0.09)) / half_length for side in (-1, 1))
+    positions = sorted(t for t in positions if -1 <= t <= 1)
+
+    def ring(t):
+        x = t * half_length
+        width, top, crown = section(t)
+        width *= w
+        top *= h
+        a = abs(abs(x) - axle)
+        low = spec.radius + math.sqrt(max(0, rad**2 - a * a)) if a <= rad + 0.01 else 1.55
+        low = min(top - 0.55, low)
+
+        def flank(s):
+            return [
+                (x, s * width * u, low + (top - low) * v)
+                for u, v in (
+                    (0.87, 0),
+                    (0.975, 0.028),
+                    (0.998, 0.11),
+                    (0.983, 0.26),
+                    (1, 0.71),
+                    (1.005, 0.81),
+                    (0.98, 0.92),
+                    (0.90, 1),
+                )
+            ] + [
+                (x, s * width * u, top + crown * h * (1 - (u / 0.9) ** 2))
+                for u in (0.78, 0.68, 0.5, 0.28)
             ]
-        )
-    # Face detailing follows each generation's independent light geometry.
-    for sign in (-1, 1):
 
-        def face_at(t, coords, color, mat, sign=sign):
-            panel([(t * length, sign * y * width, z * height) for y, z in coords], color, mat)
+        return flank(-1) + [(x, 0, top + crown * h)] + flank(1)[::-1]
 
-        rear_shapes = (
-            ((0.62, 0.20), (0.86, 0.20), (0.86, 0.47), (0.62, 0.47)),
-            ((0.70, 0.20), (0.91, 0.20), (0.91, 0.52), (0.70, 0.52)),
-            ((0.52, 0.39), (0.91, 0.36), (0.85, 0.52), (0.58, 0.54)),
-            ((0.42, 0.37), (0.88, 0.37), (0.88, 0.53), (0.42, 0.53)),
-            ((0.18, 0.40), (0.88, 0.40), (0.88, 0.53), (0.18, 0.53)),
-            ((0.39, 0.38), (0.89, 0.35), (0.80, 0.53), (0.47, 0.52)),
+    rings = [ring(t) for t in positions]
+    for a, b in zip(rings, rings[1:], strict=False):
+        strip(a, b)
+        face((a[0], b[0], b[-1], a[-1]), rubber)
+    for s, row in ((-1, rings[0]), (1, rings[-1])):
+        face(row, paint, 2)
+        mesh.box(-axle + rad, s * w - 0.12, 1.48, 2 * (axle - rad), 0.24, 0.45, paint, 2)
+        for x in (-axle, axle):
+            arc = [
+                (
+                    x + rad * math.cos(i * math.pi / 20),
+                    s * section((x + rad * math.cos(i * math.pi / 20)) / half_length)[0] * w,
+                    spec.radius + rad * math.sin(i * math.pi / 20),
+                )
+                for i in range(21)
+            ]
+            curve(arc, 0.13, paint, 2)
+            strip(arc, [(a, b * 0.82, z - 0.16) for a, b, z in arc], rubber, 0)
+    rear, r0, apex, r1, front = drawing.roof
+
+    def glass(u, v, back):
+        t, b = (rear, r0) if back else (front, r1)
+        sw, sz, sc = section(t)
+        crown = 1 - u * u
+        x = (t + (b - t) * v) * half_length + (-1 if back else 1) * crown * (
+            0.35 + 0.52 * math.sin(v * math.pi)
         )
-        fronts = (
-            ((0.42, 0.30), (0.90, 0.32), (0.85, 0.44), (0.54, 0.45)),
-            ((0.44, 0.31), (0.90, 0.31), (0.90, 0.45), (0.44, 0.45)),
-            ((0.40, 0.28), (0.88, 0.34), (0.78, 0.46), (0.40, 0.40)),
-            ((0.46, 0.35), (0.90, 0.35), (0.90, 0.49), (0.46, 0.49)),
-            ((0.31, 0.33), (0.87, 0.33), (0.89, 0.46), (0.32, 0.46)),
-            ((0.31, 0.31), (0.91, 0.36), (0.77, 0.46), (0.36, 0.43)),
+        y = u * w * ((1 - v) * sw * 0.9 + v * drawing.tumblehome)
+        z = (
+            (1 - v) * h * (sz + sc * crown)
+            + v * (h - 0.37 - 0.49 * u * u)
+            + 0.17 * math.sin(v * math.pi)
         )
-        face_at(-1.002, rear_shapes[appearance.body], (125, 17, 24), 4)
-        low, _high = (
-            min(z for _, z in rear_shapes[appearance.body]),
-            max(z for _, z in rear_shapes[appearance.body]),
-        )
-        y0, y1 = (
-            min(y for y, _ in rear_shapes[appearance.body]),
-            max(y for y, _ in rear_shapes[appearance.body]),
-        )
-        face_at(
-            -1.004,
-            (
-                (y0 + 0.03, low + 0.045),
-                (y1 - 0.04, low + 0.045),
-                (y1 - 0.04, low + 0.087),
-                (y0 + 0.03, low + 0.087),
-            ),
-            (230, 58, 46),
-            4,
-        )
-        face_at(1.003, fronts[appearance.body], (199, 210, 212), 3)
-        for offset in (0.58, 0.73):
-            face_at(
-                1.006,
-                ((offset, 0.34), (offset + 0.09, 0.34), (offset + 0.09, 0.40), (offset, 0.40)),
-                (230, 227, 198),
-                4,
-            )
-    for end in (-1, 1):
-        t = end * 1.004
-        x = t * length
-        w = width * (0.44 if end == 1 else 0.23)
-        panel(
-            [
-                (x, -w, height * 0.18),
-                (x, w, height * 0.18),
-                (x, w, height * 0.30),
-                (x, -w, height * 0.30),
-            ],
-            black,
-        )
-        if end == 1:
-            for i in range(4):
-                z = height * (0.20 + i * 0.026)
-                panel(
+        return x, y, z
+
+    # Dashboard and head restraints under tinted windows, emitted last for blending below.
+    mesh.box(front * half_length - 2, -w * 0.75, h * 0.55, 2, w * 1.5, h * 0.08, rubber)
+    for s in (-1, 1):
+        for x in (-0.4 * half_length, 0.02 * half_length):
+            ellipsoid((x, s * w * 0.43, h * 0.665), (1.35, 2.54, h * 0.135), (45, 41, 39), 0)
+            ellipsoid((x, s * w * 0.43, h * 0.828), (0.96, 1.38, 0.92), (31, 29, 29), 0)
+    glazing = []
+    for back in (True, False):
+        for i in range(16):
+            for j in range(6):
+                pts = [
+                    glass(a / 8 - 1, b / 6, back)
+                    for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
+                ]
+                if i in (0, 15):
+                    face(pts, paint, 2)
+                else:
+                    glazing.append(pts)
+        if back:
+            for j in range(1, 10):
+                curve(
                     [
-                        (x + 0.02, -w, z),
-                        (x + 0.02, w, z),
-                        (x + 0.02, w, z + 0.055),
-                        (x + 0.02, -w, z + 0.055),
+                        (x - 0.036, y, z + 0.01)
+                        for x, y, z in [glass(i / 8, j / 11, True) for i in range(-7, 8)]
                     ],
-                    silver,
+                    0.027,
+                    (67, 62, 50),
+                    0,
                 )
         else:
-            panel(
-                [
-                    (x - 0.03, -w, height * 0.32),
-                    (x - 0.03, w, height * 0.32),
-                    (x - 0.03, w, height * 0.43),
-                    (x - 0.03, -w, height * 0.43),
-                ],
-                (202, 204, 190),
-                2,
-            )
-            # Recessed plate glyph-like strokes and dual lower reflectors.
-            for j in range(6):
-                y = -w * 0.72 + j * w * 0.25
-                panel(
+            for i in (-0.76, 0.01):
+                curve(
                     [
-                        (x - 0.06, y, height * 0.34),
-                        (x - 0.06, y + 0.22, height * 0.34),
-                        (x - 0.06, y + 0.22, height * 0.40),
-                        (x - 0.06, y, height * 0.40),
+                        (x + 0.05, y, z + 0.025)
+                        for x, y, z in [
+                            glass(i + j * 0.085, 0.06 + j * 0.009, False) for j in range(9)
+                        ]
                     ],
-                    black,
+                    0.104,
+                    rubber,
+                    0,
                 )
-    # Custom paint graphics remain geometry, attached to the visible body.
-    if appearance.decal == 1:
-        for side in (-1, 1):
-            y = side * roof_width * 0.35
-            panel(
-                [
-                    (roof_rear * length, y - 0.4, height + 0.015),
-                    (roof_front * length, y - 0.4, height + 0.015),
-                    (roof_front * length, y + 0.4, height + 0.015),
-                    (roof_rear * length, y + 0.4, height + 0.015),
-                ],
-                (235, 230, 211),
-                2,
+    for s in (-1, 1):
+
+        def side(u, v, s=s):
+            a = glass(s, v, True)
+            b = glass(s, v, False)
+            return (
+                a[0] + (b[0] - a[0]) * u,
+                a[1] + (b[1] - a[1]) * u + s * 0.25 * math.sin(u * math.pi),
+                a[2] + (b[2] - a[2]) * u + 0.38 * math.sin(u * math.pi),
             )
-    elif appearance.decal == 2:
-        for side in (-1, 1):
-            y = side * (width + 0.02)
-            panel(
+
+        for lo, hi, mat in (
+            (0, 0.096, 2),
+            (0.096, 0.445, 7),
+            (0.445, 0.504, 0),
+            (0.504, 0.952, 7),
+            (0.952, 1, 2),
+        ):
+            for a, b in ((0, 0.07), (0.07, 0.936), (0.936, 1)):
+                pts = [side(lo, a), side(hi, a), side(hi, b), side(lo, b)]
+                if a == 0.07 and mat == 7:
+                    glazing.append(pts)
+                else:
+                    face(pts, paint if mat == 2 else rubber, 2 if mat == 2 else 0)
+        curve([side(i / 12, 0) for i in range(13)], 0.115)
+        for t in (-0.433, -0.072, 0.36):
+            sw, sz, _ = section(t)
+            x = t * half_length
+            curve(
                 [
-                    (-length * 0.44, y, belt - 0.7),
-                    (length * 0.40, y, belt - 2.5),
-                    (length * 0.38, y, belt - 1.6),
-                    (-length * 0.38, y, belt - 0.3),
+                    (x - 0.4, s * sw * w, 2),
+                    (x, s * sw * w * 1.002, h * sz * 0.81),
+                    (x, s * sw * w * 0.967, h * sz * 0.976),
                 ],
-                (235, 230, 211),
-                2,
+                0.066,
+                rubber,
+                0,
+                0,
             )
+            if t < 0:
+                mesh.box(x + 0.64, s * sw * w - 0.17, h * sz - 0.99, 1.55, 0.34, 0.27, chrome, 8)
+        x, y, z = side(0.89, 0.17)
+        mesh.box(
+            x - 0.4, min(y, s * (w + 0.57)), z - 0.35, 0.64, abs(y - s * (w + 0.57)), 0.38, rubber
+        )
+        ellipsoid((x, s * (w + 0.68), z + 0.16), (0.84, 1.21, 0.57), paint, 2)
+        ellipsoid((x - 0.54, s * (w + 0.68), z + 0.18), (0.33, 1, 0.41), smoked, 3)
+
+    def roof(u, t):
+        f = (t - r0) / (r1 - r0)
+        return (
+            t * half_length + (0.35 * (2 * f - 1)) * (1 - u * u),
+            u * (w * drawing.tumblehome + 0.25 * math.sin(f * math.pi)),
+            h - 0.49 * u * u - 0.37 * ((t - apex) / (apex - r0 if t < apex else r1 - apex)) ** 2,
+        )
+
+    for i in range(12):
+        u = i / 6 - 1
+        row = [roof(u, r0 + (r1 - r0) * j / 10) for j in range(11)]
+        strip(
+            row,
+            [roof(u + 1 / 6, r0 + (r1 - r0) * j / 10) for j in range(11)],
+            chrome if appearance.decal == 1 and i in (3, 8) else paint,
+        )
+    # Radiused bumper, inset valance and brightwork, projected around each corner.
+    for end in (-1, 1):
+
+        def fascia(u, z, d=0, end=end):
+            edge = section(end)[0]
+            t = 1
+            if abs(u) > edge:
+                for a, b in zip(positions, positions[1:], strict=False):
+                    if end * a > 0 and (section(a)[0] - abs(u)) * (section(b)[0] - abs(u)) <= 0:
+                        t = abs(
+                            a + (b - a) * (abs(u) - section(a)[0]) / (section(b)[0] - section(a)[0])
+                        )
+                        if end < 0:
+                            break
+            return (end * (t * half_length + d - 0.25 * min(1, (u / edge) ** 2)), u * w, z * h)
+
+        def band(lo, hi, z0, z1, d0, d1, color, mat, end=end, fascia=fascia):
+            strip(
+                [fascia(lo + (hi - lo) * i / 24, z0, d0) for i in range(25)],
+                [fascia(lo + (hi - lo) * i / 24, z1, d1) for i in range(25)],
+                color,
+                mat,
+            )
+
+        for z0, z1, d0, d1, col, mat in (
+            (0.094, 0.129, 0.01, 0.28, rubber, 0),
+            (0.129, 0.19, 0.28, 0.33, paint, 2),
+            (0.19, 0.294, 0.33, 0.31, paint, 2),
+            (0.294, 0.321, 0.31, 0.006, paint, 2),
+            (0.321, 0.33, 0.006, 0.02, rubber, 0),
+        ):
+            band(-0.951, 0.951, z0, z1, d0, d1, col, mat)
+        if end > 0:
+            span = (0.29, 0.38, 0.34, 0.462, 0.315, 0.292)[k]
+            band(-span, span, 0.31, 0.45, 0.32, 0.28, rubber, 0)
+            band(-0.59, 0.59, 0.148, 0.264, 0.39, 0.39, rubber, 0)
+            for j in range(5):
+                z = 0.31 + j * 0.031
+                band(-span, span, z, z + 0.009, 0.34, 0.34, chrome, 8)
+        else:
+            band(-0.8, 0.8, 0.525, 0.54, 0.29, 0.14, paint, 2)
+            band(-0.6, 0.6, 0.51, 0.522, 0.32, 0.32, chrome, 8)
+            band(-0.31, 0.31, 0.274, 0.44, 0.35, 0.32, (48, 42, 37), 0)
+            band(-0.239, 0.239, 0.298, 0.408, 0.376, 0.358, (229, 226, 200), 0)
+            for i, digit in enumerate(("660", "100", "998", "070", "100", "120")[k]):
+                for j, bits in enumerate(
+                    {
+                        "0": "75557",
+                        "1": "26227",
+                        "2": "71747",
+                        "6": "74757",
+                        "7": "71111",
+                        "8": "75757",
+                        "9": "75717",
+                    }[digit]
+                ):
+                    for bit in range(3):
+                        if int(bits) & (4 >> bit):
+                            u = (i - 1) * 0.105 + (bit - 1) * 0.026
+                            z = 0.379 - j * 0.016
+                            face(
+                                [
+                                    fascia(u + a, z + b, 0.40)
+                                    for a, b in ((0, 0), (0.024, 0), (0.024, 0.016), (0, 0.016))
+                                ],
+                                rubber,
+                            )
+            for s in (-1, 1):
+                band(0.58 * s, 0.78 * s, 0.172, 0.203, 0.39, 0.39, (131, 16, 12), 4)
+                if s == 1 or k >= 4:
+                    for r, d, color in ((0.56, 0.29, chrome), (0.424, 0.31, rubber)):
+                        face(
+                            [
+                                (
+                                    -half_length - d,
+                                    s * w * 0.643 + r * math.cos(i * math.pi / 9),
+                                    1.45 + 0.68 * r * math.sin(i * math.pi / 9),
+                                )
+                                for i in range(18)
+                            ],
+                            color,
+                            8,
+                        )
+        for s in (-1, 1):
+            shape = drawing.tail if end < 0 else drawing.head
+            cy = sum(y for y, z in shape) / len(shape)
+            cz = sum(z for y, z in shape) / len(shape)
+            rings = []
+            for scale, depth in ((1.08, 0.05), (1, 0.32), (0.86, 0.38), (0.65, 0.39)):
+                rings.append(
+                    [
+                        fascia(s * (cy + (y - cy) * scale), cz + (z - cz) * scale, depth)
+                        for y, z in (*shape, shape[0])
+                    ]
+                )
+            strip(rings[0], rings[1], rubber, 0)
+            strip(rings[1], rings[2], (125, 9, 19) if end < 0 else chrome, 8)
+            strip(rings[2], rings[3], (254, 32, 19) if end < 0 else (238, 242, 230), 4)
+            face(rings[-1][:-1], (79, 8, 13) if end < 0 else rubber)
+            for off in (-0.061, 0.061):
+                if k == 1 and end < 0:
+                    off *= 0.5
+                face(
+                    [
+                        fascia(
+                            s * (cy + off + 0.048 * math.cos(i * math.pi / 7)),
+                            cz + 0.029 * math.sin(i * math.pi / 7),
+                            0.425,
+                        )
+                        for i in range(14)
+                    ],
+                    (238, 212, 183) if end > 0 or off < 0 else (245, 40, 12),
+                    4,
+                )
+            glazing.append(
+                [fascia(s * (cy + (y - cy) * 0.94), cz + (z - cz) * 0.94, 0.446) for y, z in shape]
+            )
+    if appearance.decal == 2:
+        for s in (-1, 1):
+            face(
+                [
+                    (x * half_length, s * w * 1.006, z * h)
+                    for x, z in ((-0.418, 0.45), (0.4, 0.22), (0.38, 0.28), (-0.41, 0.49))
+                ],
+                chrome,
+                8,
+            )
+    for points in glazing:
+        face(points, smoked, 7)
     return mesh
