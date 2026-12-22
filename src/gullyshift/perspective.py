@@ -9,12 +9,14 @@ from pygame import Vector2
 from gullyshift import design as d
 from gullyshift.body_styles import STYLES
 from gullyshift.car_mesh import damaged_mesh, distant_mesh, rear_lamps
+from gullyshift.city_scene import THEMES, horizon_art, sign_sprite, tree_sprite
+from gullyshift.track import visual_path
 
 
 class Perspective:
     def __init__(self, street):
         self.street = street
-        path = street.track.path
+        path = visual_path(street.track.path)
         self.edges = []
         for i, p in enumerate(path):
             tangent = (path[(i + 1) % len(path)] - path[i - 1]).normalize()
@@ -147,9 +149,12 @@ class Perspective:
             horizon += round(math.sin(effects.shake * 170) * effects.shake * 38)
         target.fill((130, 151, 153))
         pan = round((heading % math.tau) / math.tau * 1280) % 1280
-        target.blit(self.skyline, (-pan, horizon - 100))
-        target.blit(self.skyline, (1280 - pan, horizon - 100))
-        pygame.draw.rect(target, d.GROUND, (0, horizon, 1280, 720 - horizon))
+        themed = bool(self.street.city_props)
+        skyline = horizon_art(self.street.track.id) if themed else self.skyline
+        target.blit(skyline, (-pan, horizon - 110))
+        target.blit(skyline, (1280 - pan, horizon - 110))
+        ground = THEMES[self.street.track.id].ground if themed else d.GROUND
+        pygame.draw.rect(target, ground, (0, horizon, 1280, 720 - horizon))
 
         def camera_point(p, z):
             rel = p - origin
@@ -184,6 +189,12 @@ class Perspective:
         def world(color, points, z=0):
             polygon(color, [camera_point(p, z) for p in points])
 
+        for color, coords in self.street.water_strips:
+            center = (coords[0] + coords[2]) * 0.5
+            rel = center - origin
+            if -150 < rel.dot(forward) < 1600 and abs(rel.dot(right)) < 1900:
+                world(color, coords, 0)
+
         width = self.street.track.width / 2
         edges = self.edges
         segments = []
@@ -216,6 +227,17 @@ class Perspective:
                     0.8,
                 )
                 for sign in (-1, 1):
+                    line = pos + side * (width - 2) * sign
+                    world(
+                        (173, 168, 147),
+                        [
+                            line,
+                            line + tangent * 30,
+                            line + tangent * 30 + side * sign,
+                            line + side * sign,
+                        ],
+                        0.85,
+                    )
                     edge = pos + side * (width + 8) * sign
                     world(
                         d.ORANGE,
@@ -309,7 +331,32 @@ class Perspective:
                 px = round(640 + x * focal / depth)
                 py = round(horizon + height * focal / depth)
                 target.blit(image, image.get_rect(midbottom=(px, py)))
-        if self.street.track.scenery is None:
+        for prop in sorted(
+            self.street.city_props + self.street.furniture + self.street.terrain,
+            key=lambda p: (p.center - origin).dot(forward),
+            reverse=True,
+        ):
+            rel = prop.center - origin
+            depth = rel.dot(forward)
+            if (
+                not -prop.radius < depth < 1400
+                or abs(rel.dot(right)) > max(0, depth) * 1.2 + prop.radius
+            ):
+                continue
+            if prop.kind in ("broadleaf", "pine", "palm") and depth > 20:
+                x = round(640 + rel.dot(right) * focal / depth)
+                y = round(horizon + height * focal / depth)
+                size = min(320, max(8, round(prop.height * focal / depth / 4) * 4))
+                sprite = tree_sprite(prop.kind, size)
+                target.blit(sprite, sprite.get_rect(midbottom=(x, y)))
+                continue
+            faces = []
+            for color, vertices in prop.faces:
+                points = [camera_point(p, z) for p, z in vertices]
+                faces.append((sum(p[1] + p[2] * 0.25 for p in points) / len(points), color, points))
+            for _, color, points in sorted(faces, key=lambda face: face[0], reverse=True):
+                polygon(color, points)
+        if self.street.track.scenery is None and not themed:
             for pos, tall, variation in sorted(
                 self.trees, key=lambda tree: (tree[0] - origin).dot(forward), reverse=True
             ):
@@ -362,6 +409,24 @@ class Perspective:
                         camera_point(p - Vector2(2, 0), 20),
                     ],
                 )
+
+        for sign in self.street.signs:
+            rel = sign.center - origin
+            depth = rel.dot(forward)
+            if not 20 < depth < 850 or sign.direction.dot(forward) < 0.25:
+                continue
+            x = round(640 + rel.dot(right) * focal / depth)
+            if not -100 < x < 1380:
+                continue
+            y = round(horizon + (height - 32) * focal / depth)
+            bottom = round(horizon + height * focal / depth)
+            pygame.draw.line(
+                target, (63, 68, 60), (x, y), (x, bottom), max(1, min(6, round(2 * focal / depth)))
+            )
+            w = min(240, max(8, round(44 * focal / depth / 8) * 8))
+            h = min(96, max(8, round(16 * focal / depth / 8) * 8))
+            sprite = sign_sprite(sign.label, w, h)
+            target.blit(sprite, sprite.get_rect(midtop=(x, y)))
 
         def vehicle_model(car):
             f = Vector2(math.cos(car.heading), math.sin(car.heading))

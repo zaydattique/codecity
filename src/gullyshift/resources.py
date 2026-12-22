@@ -4,6 +4,7 @@ import base64
 import io
 import sys
 import zlib
+from functools import lru_cache
 from pathlib import Path
 
 import pygame
@@ -18,7 +19,11 @@ def resource_root() -> Path:
     return Path(sys.prefix) / "share" / "gullyshift"
 
 
-def load_font(size: int) -> pygame.font.Font:
+@lru_cache(maxsize=1)
+def font_bytes():
     encoded = (resource_root() / "assets" / "barlow-bold.b85").read_bytes().strip()
-    raw = zlib.decompress(base64.b85decode(encoded))
-    return pygame.font.Font(io.BytesIO(raw), size)
+    return zlib.decompress(base64.b85decode(encoded))
+
+
+def load_font(size: int) -> pygame.font.Font:
+    return pygame.font.Font(io.BytesIO(font_bytes()), size)

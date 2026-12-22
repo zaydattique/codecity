@@ -17,7 +17,7 @@ where = ["src"]
 
 [tool.setuptools.data-files]
 "share/gullyshift/assets" = ["assets/barlow-bold.b85", "assets/OFL.txt"]
-"share/gullyshift/data" = ["data/canal_ring.json", "data/cars.json", "data/walled_bazaar.json", "data/ring_express.json"]
+"share/gullyshift/data" = ["data/canal_ring.json", "data/cars.json", "data/walled_bazaar.json", "data/ring_express.json", "data/karachi_seafront.json", "data/islamabad_margalla.json", "data/murree_hill.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,202 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "python": "3.12.16",
+  "pygame": "2.5.3",
+  "video": "dummy",
+  "conditions": "Two drivers, 60 warmup, 300 uncapped frames",
+  "results": [
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "High",
+      "weather": "Day dry",
+      "camera": "Isometric",
+      "fps": 59.84,
+      "median_ms": 14.878,
+      "p95_ms": 27.423
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "High",
+      "weather": "Day dry",
+      "camera": "Chase",
+      "fps": 34.78,
+      "median_ms": 20.3,
+      "p95_ms": 57.171
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "High",
+      "weather": "Night rain",
+      "camera": "Isometric",
+      "fps": 124.78,
+      "median_ms": 7.762,
+      "p95_ms": 9.835
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "High",
+      "weather": "Night rain",
+      "camera": "Chase",
+      "fps": 53.37,
+      "median_ms": 18.301,
+      "p95_ms": 22.126
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "High",
+      "weather": "Day dry",
+      "camera": "Isometric",
+      "fps": 137.76,
+      "median_ms": 6.966,
+      "p95_ms": 9.309
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "High",
+      "weather": "Day dry",
+      "camera": "Chase",
+      "fps": 35.56,
+      "median_ms": 24.055,
+      "p95_ms": 57.538
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "High",
+      "weather": "Night rain",
+      "camera": "Isometric",
+      "fps": 105.37,
+      "median_ms": 9.038,
+      "p95_ms": 12.389
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "High",
+      "weather": "Night rain",
+      "camera": "Chase",
+      "fps": 25.95,
+      "median_ms": 34.745,
+      "p95_ms": 76.376
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "Low",
+      "weather": "Day dry",
+      "camera": "Isometric",
+      "fps": 118.61,
+      "median_ms": 6.571,
+      "p95_ms": 15.671
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "Low",
+      "weather": "Day dry",
+      "camera": "Chase",
+      "fps": 32.25,
+      "median_ms": 29.304,
+      "p95_ms": 43.943
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "Low",
+      "weather": "Night rain",
+      "camera": "Isometric",
+      "fps": 67.15,
+      "median_ms": 14.411,
+      "p95_ms": 22.64
+    },
+    {
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": "Low",
+      "weather": "Night rain",
+      "camera": "Chase",
+      "fps": 46.76,
+      "median_ms": 18.347,
+      "p95_ms": 33.034
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "Low",
+      "weather": "Day dry",
+      "camera": "Isometric",
+      "fps": 70.77,
+      "median_ms": 13.128,
+      "p95_ms": 20.701
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "Low",
+      "weather": "Day dry",
+      "camera": "Chase",
+      "fps": 29.48,
+      "median_ms": 28.413,
+      "p95_ms": 61.439
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "Low",
+      "weather": "Night rain",
+      "camera": "Isometric",
+      "fps": 58.09,
+      "median_ms": 16.8,
+      "p95_ms": 22.191
+    },
+    {
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": "Low",
+      "weather": "Night rain",
+      "camera": "Chase",
+      "fps": 26.92,
+      "median_ms": 35.512,
+      "p95_ms": 51.296
+    }
+  ]
+}

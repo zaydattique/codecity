@@ -277,3 +277,16 @@ The 12 circuit configurations ranged from 84.15 to 196.11 FPS. The 16 local conf
 - Passed 99 Linux tests and Ruff lint and formatting. Rechecked the vehicle, garage, feedback and audio tests after the final lamp and engine-family changes.
 - Measured the circuit benchmark on Linux x86-64, AMD EPYC 7763, Python 3.12.16 and Pygame CE 2.5.3 using SDL dummy video, 60 warmup frames and 300 uncapped frames. The measurement preceded the final lamp and audio adjustments. Full results are in docs/roster/benchmark-linux.json. The 60 FPS target was not met in this environment.
 - Native Windows audio, subjective handling, visual identification without labels and laptop frame times remain unverified. Optional 9G was deferred. Phase 10 has not started.
+
+## 2026-12-22: Phase 10 city circuits
+
+- Added Karachi Seafront, Islamabad Margalla and Murree Hill Run. Lahore Canal Gardens retains the existing Canal Ring record ID and road layout.
+- Added original bridges, waterfronts, landmarks, signs, planted verges, guardrails, pit areas and hillside scenery. Murree is a flat closed loop with visual hills.
+- Prioritised the four city tracks in Play and retained Walled Bazaar and Ring Express with their record IDs.
+- Added cached tree billboards, simplified render paths and indexed nearest-road queries with exact full-scan fallback. Physics and gate geometry remain on the original path.
+- Passed 129 Linux tests and Ruff lint and formatting. Tests include full city circuit races with rivals, timed drift challenges, independent local races, time trials, barrier contacts, gate order and day/night rain rendering.
+- Built and installed a wheel from local wheels in a fresh Linux environment. The installed release check passed with SDL dummy video and audio.
+- Captured actual rendered day and night-rain frames in docs/cities. Native Windows interaction, audio and laptop performance remain unverified.
+
+- Measured the four-city circuit on INTEL(R) XEON(R) PLATINUM 8573C using SDL dummy video. High day and Low night-rain results are in docs/cities/benchmark-linux.json. The 60 FPS target remains unmet.
+- Ran the standard and local benchmarks with 300 frames per configuration. Reports are in docs/cities/benchmark-baseline-linux.json and benchmark-local-linux.json.

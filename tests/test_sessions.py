@@ -17,7 +17,7 @@ from gullyshift.track import TRACK_IDS, load_tracks
 def test_track_sampling_and_gate_order():
     tracks = load_tracks()
     assert tuple(t.id for t in tracks) == TRACK_IDS
-    assert len({round(t.length) for t in tracks}) == 3
+    assert len({round(t.length) for t in tracks}) == len(TRACK_IDS)
     for track in tracks:
         for fraction in (0, 0.13, 0.39, 0.72, 0.98):
             distance = fraction * track.length
@@ -29,7 +29,7 @@ def test_track_sampling_and_gate_order():
         assert all(g.half_width > 0 for g in race.gates)
 
 
-@pytest.mark.parametrize("track_index", range(3))
+@pytest.mark.parametrize("track_index", range(len(TRACK_IDS)))
 def test_time_trial_finishes_by_driving(track_index):
     track = load_tracks()[track_index]
     car = Car.at_start(track)
@@ -62,7 +62,7 @@ def test_circuit_player_completes_real_laps():
     assert 1 <= session.rank <= 4
 
 
-@pytest.mark.parametrize("track_index", range(3))
+@pytest.mark.parametrize("track_index", range(len(TRACK_IDS)))
 def test_rivals_navigate_complete_races(track_index):
     track = load_tracks()[track_index]
     for lane, pace in ((-25, 155), (25, 165), (-25, 175)):
@@ -148,7 +148,7 @@ def test_event_screen_and_game_navigation(tmp_path):
         game.draw()
         key(pygame.K_RETURN)
         assert game.screen == "drive"
-        assert game.session.mode == "drift" and game.track.id == "walled_bazaar"
+        assert game.session.mode == "drift" and game.track.id == "karachi_seafront"
         game.draw()
         key(pygame.K_ESCAPE)
         key(pygame.K_DOWN)

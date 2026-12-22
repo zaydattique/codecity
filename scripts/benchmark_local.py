@@ -13,6 +13,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--frames", type=int, default=300)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.frames < 30:
         parser.error("--frames must be at least 30")
@@ -85,20 +86,19 @@ def main():
             ),
             cpu,
         )
-    print(
-        json.dumps(
-            {
-                "platform": platform.platform(),
-                "cpu": cpu,
-                "python": platform.python_version(),
-                "pygame": pygame.version.ver,
-                "video": "dummy" if args.headless else "window",
-                "conditions": f"Two drivers, 60 warmup, {args.frames} uncapped frames",
-                "results": results,
-            },
-            indent=2,
-        )
-    )
+    report = {
+        "platform": platform.platform(),
+        "cpu": cpu or "unknown",
+        "python": platform.python_version(),
+        "pygame": pygame.version.ver,
+        "video": "dummy" if args.headless else "window",
+        "conditions": f"Two drivers, 60 warmup, {args.frames} uncapped frames",
+        "results": results,
+    }
+    output = json.dumps(report, indent=2)
+    print(output)
+    if args.output:
+        args.output.write_text(output + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

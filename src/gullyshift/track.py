@@ -38,6 +38,27 @@ class Track:
                 self.distances[-1] + point.distance_to(self.path[(i + 1) % len(self.path)])
             )
         self.length = self.distances[-1]
+        # Index segments by a padded bounding box. Queries beyond the padding
+        # fall back to the full scan, preserving exact nearest-point results.
+        self._segments = []
+        self._near_grid = {}
+        for i, a in enumerate(self.path):
+            b = self.path[(i + 1) % len(self.path)]
+            delta = b - a
+            length_sq = delta.length_squared()
+            if not length_sq:
+                continue
+            segment = (a, delta, 1 / length_sq, delta.normalize())
+            index = len(self._segments)
+            self._segments.append(segment)
+            for x in range(
+                math.floor((min(a.x, b.x) - 160) / 100), math.floor((max(a.x, b.x) + 160) / 100) + 1
+            ):
+                for y in range(
+                    math.floor((min(a.y, b.y) - 160) / 100),
+                    math.floor((max(a.y, b.y) + 160) / 100) + 1,
+                ):
+                    self._near_grid.setdefault((x, y), []).append(index)
 
     def sample(self, distance: float) -> tuple[Vector2, Vector2]:
         from bisect import bisect_right
@@ -73,20 +94,24 @@ class Track:
         return self.progress(pos) if best == math.inf and near is not None else along
 
     def nearest(self, pos: Vector2) -> tuple[Vector2, Vector2, float]:
-        best_dist = math.inf
-        best_point = self.path[0]
-        best_tangent = Vector2(1, 0)
-        for a, b in zip(self.path, self.path[1:] + self.path[:1], strict=True):
-            delta = b - a
-            length_sq = delta.length_squared()
-            if not length_sq:
-                continue
-            t = max(0.0, min(1.0, (pos - a).dot(delta) / length_sq))
-            point = a + delta * t
-            dist = pos.distance_squared_to(point)
-            if dist < best_dist:
-                best_dist, best_point, best_tangent = dist, point, delta.normalize()
-        return best_point, best_tangent, math.sqrt(best_dist)
+        def scan(indices):
+            best_dist = math.inf
+            best_point = self.path[0]
+            best_tangent = Vector2(1, 0)
+            for index in indices:
+                a, delta, inverse_sq, tangent = self._segments[index]
+                t = max(0.0, min(1.0, (pos - a).dot(delta) * inverse_sq))
+                point = a + delta * t
+                dist = pos.distance_squared_to(point)
+                if dist < best_dist:
+                    best_dist, best_point, best_tangent = dist, point, tangent
+            return best_point, best_tangent, best_dist
+
+        cell = (math.floor(pos.x / 100), math.floor(pos.y / 100))
+        point, tangent, distance = scan(self._near_grid.get(cell, ()))
+        if distance > 160**2:
+            point, tangent, distance = scan(range(len(self._segments)))
+        return point.copy(), tangent.copy(), math.sqrt(distance)
 
 
 def load_track(path: Path | None = None) -> Track:
@@ -146,8 +171,45 @@ def make_gates(track: Track, count: int = 8) -> list[Gate]:
     return gates
 
 
-TRACK_IDS = ("canal_ring", "walled_bazaar", "ring_express")
+TRACK_IDS = (
+    "canal_ring",
+    "walled_bazaar",
+    "ring_express",
+    "karachi_seafront",
+    "islamabad_margalla",
+    "murree_hill",
+)
 
 
 def load_tracks() -> tuple[Track, ...]:
     return tuple(load_track(resource_root() / "data" / f"{name}.json") for name in TRACK_IDS)
+
+
+def visual_path(path, tolerance=3, max_segment=100):
+    """Simplify render geometry without changing the physics or checkpoint path."""
+
+    def reduce(points):
+        if len(points) <= 2:
+            return points
+        a, b = points[0], points[-1]
+        delta = b - a
+        length_sq = delta.length_squared()
+        if not length_sq:
+            return [a, b]
+        distances = [
+            p.distance_to(a + delta * max(0, min(1, (p - a).dot(delta) / length_sq)))
+            for p in points[1:-1]
+        ]
+        index = max(range(len(distances)), key=distances.__getitem__) + 1
+        if distances[index - 1] <= tolerance:
+            return [a, b]
+        return reduce(points[: index + 1])[:-1] + reduce(points[index:])
+
+    mid = len(path) // 2
+    reduced = reduce(path[: mid + 1])[:-1] + reduce(path[mid:] + path[:1])[:-1]
+    result = []
+    for i, a in enumerate(reduced):
+        b = reduced[(i + 1) % len(reduced)]
+        count = max(1, math.ceil(a.distance_to(b) / max_segment))
+        result.extend(a.lerp(b, j / count) for j in range(count))
+    return result

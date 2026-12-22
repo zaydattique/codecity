@@ -203,8 +203,8 @@ def test_game_studio_test_drive_and_saved_selection(tmp_path):
         game.activate()
         assert game.screen == "studio"
         game.studio_result("exit")
-        assert game.screen == "menu" and len(game.tracks) == 4
-        game.event_track = 3
+        assert game.screen == "menu" and len(game.tracks) == 7
+        game.event_track = 6
         game.event_mode = 2
         game.start()
         assert game.track.id.startswith("custom_")
