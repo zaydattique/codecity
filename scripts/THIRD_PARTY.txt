@@ -11,3 +11,7 @@ CE installation. See the repository README for build instructions.
 The standalone executable includes Python, SDL and other libraries supplied
 by the Python and Pygame CE distributions. Their source and license information
 is available from https://www.python.org/ and https://www.libsdl.org/.
+
+ModernGL 5.13.0 (MIT): https://github.com/moderngl/moderngl
+glcontext 3.0.0 (MIT): https://github.com/moderngl/glcontext
+The exact installed licence texts are included with the standalone release.

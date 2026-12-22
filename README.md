@@ -1,10 +1,10 @@
 # GULLYSHIFT: Drift League
 
-An offline urban arcade racer set on fictional streets inspired by Lahore. The game uses Python, Pygame CE and a cached isometric street renderer.
+An offline urban arcade racer set on fictional streets inspired by Lahore. The game uses Python, Pygame CE and a ModernGL indexed 3D renderer when a compatible hardware adapter is available, with the original cached software renderer as fallback.
 
 ## Current build
 
-Phase 6 adds a standalone release builder, an offline release check and a repeatable driving demo. Local split-screen racing supports independent controls, day and night lighting, rain and sound. Track Studio creates, tests and shares local circuits. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
+The 0.8.0 release candidate adds a real OpenGL backend, original dimension-based 3D vehicles and themed Track Studio drafts. Production visual and Windows hardware acceptance are not complete. See [Phase 12–13 verification](docs/PHASE12_13_RELEASE.md). Phase 6 added a standalone release builder, an offline release check and a repeatable driving demo. Local split-screen racing supports independent controls, day and night lighting, rain and sound. Track Studio creates, tests and shares local circuits. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
 
 ## Phase 7 driving
 
@@ -24,7 +24,7 @@ These captures come from the running game using the release check.
 
 ![Local Race](docs/screenshots/local-race.png)
 
-The garage includes three fictional cars, paint, wheels, decals and persistent performance upgrades. Circuit finishes earn credits. The driving system includes reverse, nitro, checkpoints, drift combos, countdown, pause, restart and three camera views. Local Race supports two players on one keyboard.
+The garage includes six original unbranded cars, paint, wheels, decals and persistent performance upgrades. Circuit finishes earn credits. The driving system includes reverse, nitro, checkpoints, drift combos, countdown, pause, restart and three camera views. Local Race supports two players on one keyboard.
 
 ## Install
 
@@ -45,8 +45,8 @@ py -3.12 -m venv .venv
 The installed game runs without internet. To prepare dependencies for an offline Windows machine, download compatible wheels on a connected Windows machine using Python 3.12, then transfer the project and wheel directory. Editable installation also needs the pinned build tools.
 
 ```powershell
-python -m pip download --only-binary=:all: pygame-ce==2.5.3 setuptools==75.8.2 wheel==0.45.1 -d wheelhouse
-.\.venv\Scripts\python.exe -m pip install --no-index --find-links wheelhouse setuptools==75.8.2 wheel==0.45.1 pygame-ce==2.5.3
+python -m pip download --only-binary=:all: pygame-ce==2.5.3 moderngl==5.13.0 glcontext==3.0.0 setuptools==75.8.2 wheel==0.45.1 -d wheelhouse
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links wheelhouse setuptools==75.8.2 wheel==0.45.1 pygame-ce==2.5.3 moderngl==5.13.0 glcontext==3.0.0
 .\.venv\Scripts\python.exe -m pip install --no-index --no-build-isolation -e .
 ```
 
@@ -78,13 +78,13 @@ Menu, settings arrows, pause and result options also accept mouse clicks. In Set
 
 Open Garage from the main menu. Select a car, then choose Customize, Equip car or Buy car. Use Tab to move between the car list, categories and options. Arrow keys or WASD change the selection. Enter applies the highlighted action. Q and E rotate the preview. Mouse clicks also select options and apply changes.
 
-Finishing a circuit awards 250 CR plus a drift bonus of up to 150 CR. Badal R requires one finish and 350 CR. Safar GT requires three finishes and 800 CR. Engine, handling and brake upgrades have three levels. Paint, wheels and decals are free.
+Career rewards and purchase prices are displayed in the game. The Alto, Wagon and Cultus starter references are free; the three RWD sedan references require earned credits. Engine, handling and brake upgrades have three levels. Paint, wheels and decals are free.
 
 If a garage save is invalid, open Garage and choose Recover garage. Confirm the action to preserve the invalid file as a backup and create a fresh profile.
 
 ## Track Studio
 
-Open Track Studio from the main menu. Use the right-hand tools and click the grid.
+Open Track Studio from the main menu. Use the right-hand tools and click the grid. F2 creates an editable starter circuit; F3 selects a city theme; F4 places automatic checkpoints; F6 validates and highlights invalid segments. Tab and Space select and activate tools. Unsaved edits are recovered from a local draft on reopening.
 
 1. Select Road or Curve and place points in driving order. The first point is the start. The route closes automatically.
 2. Use Start to move the start and finish line and its starting grid. Use Checkpoint to mark at least two other road points.
@@ -167,3 +167,22 @@ Phase 8 added a chase-view visual and audio slice. Phase 9 adds six distinct veh
 Open Career to select a city event or Drift Practice. Use Tab, arrows and Enter to select, and Esc to return. Play also supports all tracks. In Circuit Race, use [ and ] to change rival difficulty. Results show earned credits and the wallet. Garage purchases and medals persist locally. Custom tracks, test drives, demo and local races do not award career credits.
 
 Run `python scripts/verify_career.py` for an isolated career playthrough. See [career verification](docs/PHASE11_CAREER.md) for scoring and test limits.
+
+## Renderer and native diagnostics
+
+Automatic selection attempts OpenGL 3.3 and uses the legacy software renderer if it cannot initialise or detects a software-only OpenGL adapter. Settings offers Low, Medium and High. To explicitly choose a backend in PowerShell before launching:
+
+```powershell
+$env:GULLYSHIFT_RENDERER = 'opengl'
+.\.venv\Scripts\python.exe -m gullyshift
+# Restore automatic selection for normal play
+Remove-Item Env:GULLYSHIFT_RENDERER
+```
+
+Use `software` instead of `opengl` to force the fallback. The diagnostic script records update/draw timing separately, without captures; it uses isolated QA saves and never changes the wallet.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/verify_upgrade.py --measure native-benchmark.json --frames 300
+```
+
+Capture mode requires ffmpeg on PATH and produces a silent real simulation-time video and screenshots: `python scripts/verify_upgrade.py --capture qa-captures`. The normal game has no ffmpeg dependency. The measured Linux CPU OpenGL adapter missed the performance target. The capture is not evidence of physical laptop FPS or audio quality.

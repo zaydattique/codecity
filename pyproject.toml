@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gullyshift"
-version = "0.7.0"
+version = "0.8.0"
 description = "An offline urban arcade racer"
 requires-python = ">=3.12,<3.13"
-dependencies = ["pygame-ce==2.5.3"]
+dependencies = ["pygame-ce==2.5.3", "moderngl==5.13.0", "glcontext==3.0.0"]
 
 [project.scripts]
 gullyshift = "gullyshift.app:main"

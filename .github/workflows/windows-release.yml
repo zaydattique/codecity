@@ -30,12 +30,12 @@ jobs:
         run: |
           python -m pip wheel --no-deps . -w wheelhouse
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pip download --only-binary=:all: pygame-ce==2.5.3 -d wheelhouse
+          python -m pip download --only-binary=:all: pygame-ce==2.5.3 moderngl==5.13.0 glcontext==3.0.0 -d wheelhouse
       - name: Install from wheels without network
         run: |
           python -m venv .release-venv
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          .\.release-venv\Scripts\python.exe -m pip install --no-index --find-links wheelhouse gullyshift==0.7.0
+          .\.release-venv\Scripts\python.exe -m pip install --no-index --find-links wheelhouse gullyshift==0.8.0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\.release-venv\Scripts\python.exe -m gullyshift --release-check release-install-check.json
       - name: Build and verify Windows executable

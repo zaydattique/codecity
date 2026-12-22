@@ -32,6 +32,8 @@ def main():
             "--noconfirm",
             "--clean",
             "--onefile",
+            "--collect-submodules",
+            "glcontext",
             "--name",
             "GullyShift",
             "--paths",
@@ -87,6 +89,10 @@ def main():
             "pygame/docs/generated/LGPL.txt"
         )
         bundle.write(pygame_license, "Pygame-LGPL.txt")
+        for dependency in ("moderngl", "glcontext"):
+            dist = importlib.metadata.distribution(dependency)
+            license_file = next(item for item in dist.files if item.name.upper() == "LICENSE")
+            bundle.write(dist.locate_file(license_file), f"{dependency}-LICENSE.txt")
         bundle.write(ROOT / "scripts" / "THIRD_PARTY.txt", "THIRD_PARTY.txt")
         bundle.writestr("SHA256SUMS.txt", checksum)
     print(f"Release: {archive}")

@@ -5,6 +5,7 @@ import json
 import os
 import platform
 import statistics
+import tempfile
 import time
 from pathlib import Path
 
@@ -32,10 +33,11 @@ def main():
     pygame.display.init()
     pygame.font.init()
     results = []
+    temporary = tempfile.TemporaryDirectory(prefix="gullyshift-studio-bench-")
     try:
         for resolution in (0, 1):
             game = Game(
-                Settings(resolution, 1, 0), Path.home() / ".gully-bench-unused/settings.json"
+                Settings(resolution, 1, 0), Path(temporary.name) / str(resolution) / "settings.json"
             )
             game.selected = 4
             game.activate()
@@ -83,6 +85,7 @@ def main():
                 )
     finally:
         pygame.quit()
+        temporary.cleanup()
     print(
         json.dumps(
             {
