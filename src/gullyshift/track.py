@@ -30,6 +30,7 @@ class Track:
     length: float = field(init=False)
     gate_indices: list[int] | None = None
     scenery: list[dict] | None = None
+    theme: str | None = None
 
     def __post_init__(self):
         self.distances = [0.0]

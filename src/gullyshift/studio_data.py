@@ -16,6 +16,7 @@ GRID = 80
 BOUNDS = (1760, 1520)
 KINDS = ("road", "curve", "junction")
 SCENERY = ("barrier", "market", "wall", "lamp", "image")
+THEMES = ("canal_ring", "karachi_seafront", "islamabad_margalla", "murree_hill")
 MAX_FILE = 3 * 1024 * 1024
 MAX_IMAGE = 256 * 1024
 ID_PATTERN = re.compile(r"custom_[0-9a-f]{32}\Z")
@@ -123,25 +124,33 @@ def coordinate(obj):
     return x, y
 
 
-def validate_document(doc):
-    if not isinstance(doc, dict) or set(doc) != {
+def validate_document(doc, *, draft=False):
+    fields = {
         "version",
         "id",
         "name",
         "width",
         "nodes",
         "scenery",
-    }:
+    }
+    if not isinstance(doc, dict) or set(doc) not in (fields, fields | {"theme"}):
         raise ValueError("Invalid track fields")
-    if type(doc["version"]) is not int or doc["version"] != 1 or not valid_id(doc["id"]):
+    if (
+        type(doc["version"]) is not int
+        or doc["version"] not in (1, 2)
+        or not valid_id(doc["id"])
+        or (doc["version"] == 2) != ("theme" in doc)
+    ):
         raise ValueError("Unsupported track format")
+    if doc["version"] == 2 and doc["theme"] not in THEMES:
+        raise ValueError("Unknown city theme")
     name = doc["name"]
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 32 or not name.isprintable():
         raise ValueError("Use a track name up to 32 characters")
     if type(doc["width"]) is not int or not 100 <= doc["width"] <= 180:
         raise ValueError("Road width must be 100 to 180")
     nodes, scenery = doc["nodes"], doc["scenery"]
-    if not isinstance(nodes, list) or not 4 <= len(nodes) <= 80:
+    if not isinstance(nodes, list) or not (0 if draft else 4) <= len(nodes) <= 80:
         raise ValueError("Add 4 to 80 road points")
     positions = []
     for node in nodes:
@@ -155,39 +164,48 @@ def validate_document(doc):
         if node["kind"] == "junction" and (node["gate"] or node["start"]):
             raise ValueError("Place checkpoints away from junctions")
         positions.append((x, y))
-    if sum(n["start"] for n in nodes) != 1 or sum(n["gate"] for n in nodes) < 2:
-        raise ValueError("Set one start and at least two checkpoints")
-    if any(n["start"] and n["gate"] for n in nodes):
-        raise ValueError("Start and checkpoint must be separate")
-    count = len(nodes)
-    for i, a in enumerate(positions):
-        b = positions[(i + 1) % count]
-        if a == b or (a[0] != b[0] and a[1] != b[1]):
-            raise ValueError("Connect road points horizontally or vertically")
-        prev = positions[i - 1]
-        if (prev[0] == a[0] == b[0] or prev[1] == a[1] == b[1]) and (
-            (a[0] - prev[0]) * (b[0] - a[0]) + (a[1] - prev[1]) * (b[1] - a[1]) < 0
-        ):
-            raise ValueError("Road cannot double back")
-        for j in range(i + 2, count):
-            if i == 0 and j == count - 1:
-                continue
-            c, e = positions[j], positions[(j + 1) % count]
-            if max(min(a[0], b[0]), min(c[0], e[0])) <= min(
-                max(a[0], b[0]), max(c[0], e[0])
-            ) and max(min(a[1], b[1]), min(c[1], e[1])) <= min(max(a[1], b[1]), max(c[1], e[1])):
-                if max(min(a[0], b[0]), min(c[0], e[0])) != min(
+    if not draft:
+        if sum(n["start"] for n in nodes) != 1 or sum(n["gate"] for n in nodes) < 2:
+            raise ValueError("Set one start and at least two checkpoints")
+        if any(n["start"] and n["gate"] for n in nodes):
+            raise ValueError("Start and checkpoint must be separate")
+        count = len(nodes)
+        for i, a in enumerate(positions):
+            b = positions[(i + 1) % count]
+            if a == b or (a[0] != b[0] and a[1] != b[1]):
+                raise ValueError(f"Segment {i + 1}: connect points horizontally or vertically")
+            prev = positions[i - 1]
+            if (prev[0] == a[0] == b[0] or prev[1] == a[1] == b[1]) and (
+                (a[0] - prev[0]) * (b[0] - a[0]) + (a[1] - prev[1]) * (b[1] - a[1]) < 0
+            ):
+                raise ValueError(f"Segment {i + 1}: road cannot double back")
+            for j in range(i + 2, count):
+                if i == 0 and j == count - 1:
+                    continue
+                c, e = positions[j], positions[(j + 1) % count]
+                if max(min(a[0], b[0]), min(c[0], e[0])) <= min(
                     max(a[0], b[0]), max(c[0], e[0])
-                ) or max(min(a[1], b[1]), min(c[1], e[1])) != min(max(a[1], b[1]), max(c[1], e[1])):
-                    raise ValueError("Road segments cannot overlap")
-                shared = set((a, b)) & set((c, e))
-                if len(shared) != 1:
-                    raise ValueError("Cross roads at a junction point")
-                point = shared.pop()
-                if any(
-                    nodes[k]["kind"] != "junction" for k in range(count) if positions[k] == point
+                ) and max(min(a[1], b[1]), min(c[1], e[1])) <= min(
+                    max(a[1], b[1]), max(c[1], e[1])
                 ):
-                    raise ValueError("Mark crossing points as junctions")
+                    if max(min(a[0], b[0]), min(c[0], e[0])) != min(
+                        max(a[0], b[0]), max(c[0], e[0])
+                    ) or max(min(a[1], b[1]), min(c[1], e[1])) != min(
+                        max(a[1], b[1]), max(c[1], e[1])
+                    ):
+                        raise ValueError(f"Segments {i + 1}/{j + 1}: road segments cannot overlap")
+                    shared = set((a, b)) & set((c, e))
+                    if len(shared) != 1:
+                        raise ValueError(
+                            f"Segments {i + 1}/{j + 1}: cross roads at a junction point"
+                        )
+                    point = shared.pop()
+                    if any(
+                        nodes[k]["kind"] != "junction"
+                        for k in range(count)
+                        if positions[k] == point
+                    ):
+                        raise ValueError("Mark crossing points as junctions")
     if not isinstance(scenery, list) or len(scenery) > 120:
         raise ValueError("Too much scenery")
     total = 0
@@ -241,21 +259,22 @@ def compile_track(doc):
     track = Track(doc["name"].strip(), int(doc["id"][7:15], 16), doc["width"], path, doc["id"])
     track.gate_indices = gates
     track.scenery = doc["scenery"]
+    track.theme = doc.get("theme")
     return track
 
 
-def read_document(path):
+def read_document(path, *, draft=False):
     if path.stat().st_size > MAX_FILE:
         raise ValueError("Track file is too large")
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
-        return validate_document(doc)
+        return validate_document(doc, draft=draft)
     except (TypeError, KeyError, UnicodeError, RecursionError, json.JSONDecodeError) as exc:
         raise ValueError("Invalid track file") from exc
 
 
-def write_document(path, doc):
-    validate_document(doc)
+def write_document(path, doc, *, draft=False):
+    validate_document(doc, draft=draft)
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(path.suffix + ".tmp")
     temp.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

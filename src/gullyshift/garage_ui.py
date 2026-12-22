@@ -206,7 +206,7 @@ class GarageScreen:
             self.preview_key = key
         return self.preview_image
 
-    def draw(self, canvas, label):
+    def draw(self, canvas, label, gpu=False):
         canvas.fill(d.CHARCOAL)
         label("Garage", 64, d.WHITE, (48, 32))
         label(f"{self.profile.credits} CR", 42, d.ORANGE, (1230, 37), "topright")
@@ -260,8 +260,9 @@ class GarageScreen:
             pygame.draw.line(canvas, d.LINE, (x, 413), (x + 260, 143), 1)
         for y in range(280, 430, 32):
             pygame.draw.line(canvas, d.LINE, (435, y), (1230, y), 1)
-        image = self.vehicle_image()
-        canvas.blit(image, image.get_rect(center=(832, 284)))
+        if not gpu:
+            image = self.vehicle_image()
+            canvas.blit(image, image.get_rect(center=(832, 284)))
         canvas.set_clip(None)
         pygame.draw.rect(canvas, d.LINE, stage, 1)
         label(self.spec.class_name, 22, d.WHITE, (450, 150))

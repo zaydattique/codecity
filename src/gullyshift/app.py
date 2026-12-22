@@ -3,6 +3,7 @@
 import argparse
 import copy
 import math
+import os
 import sys
 import tempfile
 import uuid
@@ -41,9 +42,11 @@ class Game:
     def __init__(self, settings: Settings, path: Path):
         self.settings = settings
         self.path = path
-        self.window = pygame.display.set_mode(d.RESOLUTIONS[settings.resolution], pygame.RESIZABLE)
+        self.gpu = None
+        self.renderer_warning = ""
+        self.open_display(d.RESOLUTIONS[settings.resolution])
         pygame.display.set_caption("GULLYSHIFT: Drift League")
-        self.canvas = pygame.Surface(d.SIZE).convert()
+        self.canvas = self.make_canvas()
         self.fonts = {size: load_font(size) for size in (18, 22, 26, 32, 42, 64, 78)}
         self.audio = Audio(settings.volume)
         self.controls_path = path.with_name("controls.json")
@@ -108,6 +111,60 @@ class Game:
         self.accumulator = 0.0
         self.message = ""
         self.hero = self._hero_scene()
+        self.preview_key = None
+
+    def make_canvas(self):
+        if self.gpu:
+            return pygame.Surface(d.SIZE, pygame.SRCALPHA, 32)
+        return pygame.Surface(d.SIZE).convert()
+
+    def open_display(self, size, *, software=False):
+        if self.gpu:
+            try:
+                self.gpu.release()
+            except Exception as exc:
+                print(f"OpenGL cleanup: {exc}", file=sys.stderr)
+            finally:
+                self.gpu = None
+                pygame.display.quit()
+                pygame.display.init()
+        if (
+            not software
+            and pygame.display.get_driver() != "dummy"
+            and (os.environ.get("GULLYSHIFT_RENDERER", "auto") != "software")
+        ):
+            try:
+                from gullyshift.gl_renderer import Renderer
+
+                pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION, 3)
+                pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION, 3)
+                pygame.display.gl_set_attribute(
+                    pygame.GL_CONTEXT_PROFILE_MASK, pygame.GL_CONTEXT_PROFILE_CORE
+                )
+                self.window = pygame.display.set_mode(
+                    size, pygame.OPENGL | pygame.DOUBLEBUF | pygame.RESIZABLE, vsync=0
+                )
+                self.gpu = Renderer()
+                renderer = self.gpu.ctx.info.get("GL_RENDERER", "").lower()
+                if os.environ.get("GULLYSHIFT_RENDERER", "auto") == "auto" and any(
+                    name in renderer for name in ("llvmpipe", "softpipe", "basic render")
+                ):
+                    self.gpu.release()
+                    self.gpu = None
+                    raise RuntimeError("Software OpenGL adapter detected")
+                self.renderer_warning = ""
+                return
+            except Exception as exc:
+                self.gpu = None
+                self.renderer_warning = f"OpenGL unavailable: {exc}"
+                print(self.renderer_warning, file=sys.stderr)
+                pygame.display.quit()
+                pygame.display.init()
+        self.window = pygame.display.set_mode(size, pygame.RESIZABLE)
+
+    def capture_surface(self):
+        """Explicit synchronous capture for verification, never normal rendering."""
+        return self._capture if self.gpu else self.window
 
     def refresh_tracks(self):
         docs, self.track_errors = saved_tracks(self.track_directory)
@@ -118,9 +175,12 @@ class Game:
     def _hero_scene(self):
         # Render the same world and vehicle used in driving.
         scene = pygame.Surface(d.SIZE).convert()
-        camera = Camera(self.street, self.car)
-        camera.mode = 2
-        camera.render(scene, self.car)
+        if self.gpu:
+            scene.fill(d.CHARCOAL)
+        else:
+            camera = Camera(self.street, self.car)
+            camera.mode = 2
+            camera.render(scene, self.car)
         return pygame.transform.smoothscale(scene, (840, 608))
 
     def label(self, text, size, color, pos, align="topleft"):
@@ -130,7 +190,13 @@ class Game:
     def menu(self):
         c = self.canvas
         c.fill(d.CHARCOAL)
-        c.blit(self.hero, (440, 24))
+        if self.gpu:
+            self.gpu.drive(
+                (440, 24, 840, 608), self.camera, self.car, None, (), None, self.settings
+            )
+            c.fill((0, 0, 0, 0), (440, 24, 840, 608))
+        else:
+            c.blit(self.hero, (440, 24))
         pygame.draw.rect(c, d.CHARCOAL, (0, 0, 440, 720))
         pygame.draw.rect(c, d.ORANGE, (48, 54, 38, 7))
         self.label("GULLYSHIFT", 78, d.WHITE, (45, 75))
@@ -154,7 +220,6 @@ class Game:
         pygame.draw.rect(c, d.CHARCOAL, (440, 632, 840, 88))
         pygame.draw.rect(c, d.ORANGE, (466, 658, 5, 34))
         self.label(self.track.name.upper(), 32, d.WHITE, (482, 656))
-        self.label("TRACK 01", 22, d.MUTED, (1246, 665), "topright")
 
     def settings_screen(self):
         c = self.canvas
@@ -164,7 +229,7 @@ class Game:
         values = [
             f"{d.RESOLUTIONS[self.settings.resolution][0]} x "
             f"{d.RESOLUTIONS[self.settings.resolution][1]}",
-            ("Low", "High")[self.settings.quality],
+            ("Low", "High", "Medium")[self.settings.quality],
             f"{self.settings.volume}%",
             ("Day", "Night")[self.settings.lighting],
             "Rain" if self.settings.rain else "Dry",
@@ -208,6 +273,10 @@ class Game:
         )
         if self.message:
             self.label(self.message[:90], 18, d.ORANGE, (820, 686))
+        elif self.renderer_warning:
+            self.label("Software fallback", 18, d.MUTED, (820, 686))
+        elif self.gpu:
+            self.label("OpenGL 3.3+", 18, d.MUTED, (820, 686))
         elif not self.audio.available:
             self.label("Audio device unavailable", 18, d.MUTED, (820, 686))
 
@@ -231,19 +300,36 @@ class Game:
             top = 300 if camera.mode or (self.local_rear[i] and self.screen == "drive") else 240
             self.local_surface.set_clip((0, top, 1280, 360))
             camera.fov = self.settings.fov
-            camera.render(
-                self.local_surface,
-                car,
-                gate,
-                self.local_rear[i] and self.screen == "drive",
-                effects,
-                [self.session.cars[1 - i]],
-            )
-            self.weather.draw(
-                self.local_surface, self.settings.lighting, self.settings.rain, camera, car
-            )
-            self.local_surface.set_clip(None)
-            c.blit(self.local_surface, (0, i * 360), (0, top, 1280, 360))
+            if self.gpu:
+                self.gpu.drive(
+                    (0, i * 360, 1280, 360),
+                    camera,
+                    car,
+                    gate,
+                    (self.session.cars[1 - i],),
+                    effects,
+                    self.settings,
+                    self.local_rear[i] and self.screen == "drive",
+                )
+                self.local_surface.set_clip(None)
+                if self.settings.rain:
+                    c.set_clip((0, i * 360, 1280, 360))
+                    self.weather.draw(c, 0, True, camera, car)
+                    c.set_clip(None)
+            else:
+                camera.render(
+                    self.local_surface,
+                    car,
+                    gate,
+                    self.local_rear[i] and self.screen == "drive",
+                    effects,
+                    [self.session.cars[1 - i]],
+                )
+                self.weather.draw(
+                    self.local_surface, self.settings.lighting, self.settings.rain, camera, car
+                )
+                self.local_surface.set_clip(None)
+                c.blit(self.local_surface, (0, i * 360), (0, top, 1280, 360))
             y = i * 360
             pygame.draw.rect(c, d.CHARCOAL, (16, y + 12, 190, 65))
             pygame.draw.rect(c, d.ORANGE, (16, y + 12, 4, 65))
@@ -312,15 +398,29 @@ class Game:
         c = self.canvas
         gate = self.race.gates[self.race.next_gate] if not self.race.finished else None
         self.camera.fov = self.settings.fov
-        self.camera.render(
-            c,
-            self.car,
-            gate,
-            self.rear and self.screen == "drive",
-            self.effects,
-            self.session.vehicles,
-        )
-        self.weather.draw(c, self.settings.lighting, self.settings.rain, self.camera, self.car)
+        if self.gpu and (self.camera.mode or self.rear):
+            self.gpu.drive(
+                (0, 0, 1280, 720),
+                self.camera,
+                self.car,
+                gate,
+                self.session.vehicles,
+                self.effects,
+                self.settings,
+                self.rear and self.screen == "drive",
+            )
+            if self.settings.rain:
+                self.weather.draw(c, 0, True, self.camera, self.car)
+        else:
+            self.camera.render(
+                c,
+                self.car,
+                gate,
+                self.rear and self.screen == "drive",
+                self.effects,
+                self.session.vehicles,
+            )
+            self.weather.draw(c, self.settings.lighting, self.settings.rain, self.camera, self.car)
         pygame.draw.rect(c, d.CHARCOAL, (20, 20, 166, 102))
         pygame.draw.rect(c, d.ORANGE, (20, 20, 4, 102))
         self.label(str(self.car.speed_kmh), 42, d.WHITE, (35, 24))
@@ -329,7 +429,7 @@ class Game:
         pygame.draw.rect(c, d.LINE, (36, 103, 130, 7))
         pygame.draw.rect(c, d.ORANGE, (36, 103, round(130 * self.car.nitro / 100), 7))
         self.label(
-            f"G{self.car.gear}  {int(self.car.rpm)} RPM  BODY {int(self.car.damage.condition)}",
+            f"G{self.car.gear}  {int(self.car.rpm)} RPM  BODY {int(self.car.damage.condition)}%",
             18,
             d.WHITE,
             (30, 128),
@@ -373,17 +473,16 @@ class Game:
                 d.ORANGE,
                 (36, 164),
             )
-        pygame.draw.rect(c, d.CHARCOAL, (20, 664, 1120, 36))
+        pygame.draw.rect(c, d.CHARCOAL, (20, 664, 720, 36))
         b = self.bindings[0]
 
         def key(action):
             return pygame.key.name(b[action]).upper()
 
         self.label(
-            f"{key('accelerate')} / {key('brake')}  Drive     "
-            f"{key('left')} / {key('right')}  Steer     "
-            f"{key('drift')}  Drift     {key('nitro')}  Nitro     {key('camera')}  Camera     "
-            f"{key('rear')}  Rear     Esc  Pause",
+            f"{key('accelerate')} / {key('brake')} Drive    "
+            f"{key('drift')} Drift    {key('nitro')} Nitro    "
+            f"{key('camera')} Camera    Esc Pause",
             18,
             d.WHITE,
             (30, 670),
@@ -519,7 +618,53 @@ class Game:
             self.label(text, 32, d.ORANGE if i == self.selected else d.MUTED, (80, 435 + i * 53))
         self.label("Enter  Select", 22, d.MUTED, (80, 550))
 
-    def draw(self):
+    def draw(self, *, capture=False):
+        width, height = self.window.get_size()
+        scale = min(width / d.SIZE[0], height / d.SIZE[1])
+        size = (max(1, round(d.SIZE[0] * scale)), max(1, round(d.SIZE[1] * scale)))
+        self.viewport = pygame.Rect(0, 0, *size)
+        self.viewport.center = (width // 2, height // 2)
+        try:
+            self.draw_frame(capture, size, height)
+        except Exception as exc:
+            if not self.gpu:
+                raise
+            print(f"OpenGL presentation failed; using software: {exc}", file=sys.stderr)
+            self.open_display((width, height), software=True)
+            self.canvas = self.make_canvas()
+            self.renderer_warning = f"OpenGL fallback: {exc}"
+            self.preview_key = None
+            self.hero = self._hero_scene()
+            self.draw_frame(capture, size, height)
+
+    def track_preview(self, track, rect):
+        key = (id(track), self.settings.quality, self.settings.lighting, self.settings.rain)
+        if self.preview_key != key:
+            street = Street(track, self.settings.quality)
+            car = Car.at_start(track)
+            camera = Camera(street, car)
+            self.preview_scene = (camera, car)
+            self.preview_key = key
+            if not self.gpu:
+                scene = pygame.Surface(d.SIZE).convert()
+                camera.render(scene, car)
+                self.weather.draw(scene, self.settings.lighting, self.settings.rain, camera, car)
+                self.preview_image = pygame.transform.smoothscale(scene, rect[2:])
+        camera, car = self.preview_scene
+        if self.gpu:
+            self.gpu.drive(rect, camera, car, None, (), None, self.settings)
+            self.canvas.fill((0, 0, 0, 0), rect)
+        else:
+            # A fallback during a GL frame invalidates the cached preview.
+            if not hasattr(self, "preview_image"):
+                self.preview_key = None
+                return self.track_preview(track, rect)
+            self.canvas.blit(self.preview_image, rect[:2])
+
+    def draw_frame(self, capture, size, height):
+        if self.gpu:
+            self.gpu.begin(self.viewport, height)
+            self.canvas.fill((0, 0, 0, 0))
         if self.screen == "menu":
             self.menu()
         elif self.screen == "settings":
@@ -530,21 +675,34 @@ class Game:
             self.studio.draw(self.canvas, self.label)
         elif self.screen == "career":
             self.career.draw(self.canvas, self.label)
+            track = self.tracks[self.career.selection()[0]]
+            self.track_preview(track, (913, 487, 315, 108))
         elif self.screen == "garage":
-            self.garage.draw(self.canvas, self.label)
+            self.garage.draw(self.canvas, self.label, gpu=bool(self.gpu))
+            if self.gpu:
+                car = Car(
+                    Vector2(), 0, appearance=self.garage.preview().appearance(self.garage.spec)
+                )
+                rect = (436, 144, 793, 268)
+                self.gpu.garage(rect, car, self.garage.angle)
+                self.canvas.fill((0, 0, 0, 0), rect)
+                self.label(self.garage.spec.class_name, 22, d.WHITE, (450, 150))
         elif self.screen in ("events", "records"):
             self.event_screen.draw(self.canvas, self.label, self.entries)
+            if self.screen == "events":
+                self.track_preview(self.tracks[self.event_screen.track], (905, 442, 323, 157))
             if self.screen == "records" and self.records_error:
                 self.label(self.records_error[:85], 22, d.ORANGE, (48, 620))
         elif self.screen == "results":
             self.results()
         else:
             self.driving()
-        width, height = self.window.get_size()
-        scale = min(width / d.SIZE[0], height / d.SIZE[1])
-        size = (max(1, round(d.SIZE[0] * scale)), max(1, round(d.SIZE[1] * scale)))
-        self.viewport = pygame.Rect(0, 0, *size)
-        self.viewport.center = (width // 2, height // 2)
+        if self.gpu:
+            self.gpu.present(self.canvas)
+            if capture:
+                self._capture = self.gpu.capture()
+            pygame.display.flip()
+            return
         self.window.fill(d.CHARCOAL)
         if size == d.SIZE:
             self.window.blit(self.canvas, self.viewport)
@@ -684,7 +842,10 @@ class Game:
         if self.setting == 0:
             self.settings.resolution = (self.settings.resolution + direction) % len(d.RESOLUTIONS)
         elif self.setting == 1:
-            self.settings.quality = (self.settings.quality + direction) % 2
+            qualities = (0, 1, 2)
+            self.settings.quality = qualities[
+                (qualities.index(self.settings.quality) + direction) % 3
+            ]
         elif self.setting == 2:
             self.settings.volume = max(0, min(100, self.settings.volume + direction * 5))
         elif self.setting == 3:
@@ -706,9 +867,8 @@ class Game:
             return
         self.message = ""
         if old.resolution != self.settings.resolution:
-            self.window = pygame.display.set_mode(
-                d.RESOLUTIONS[self.settings.resolution], pygame.RESIZABLE
-            )
+            self.open_display(d.RESOLUTIONS[self.settings.resolution])
+            self.canvas = self.make_canvas()
             self.viewport = self.window.get_rect()
         if old.quality != self.settings.quality:
             self.street = Street(self.track, self.settings.quality)
@@ -1027,6 +1187,8 @@ def main():
             if args.frames > 0 and frames >= args.frames:
                 break
     finally:
+        if game.gpu:
+            game.gpu.release()
         pygame.quit()
         if temporary:
             temporary.cleanup()

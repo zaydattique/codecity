@@ -16,6 +16,7 @@ class Audio:
         self.buckets = [-1, -1]
         self.cooldown = 0
         self.boosting = [False, False]
+        self.last_gears = [0, 0]
         self.voice_levels = [0.0, 0.0]
         self.tyre_level = 0.0
         try:
@@ -25,8 +26,8 @@ class Audio:
             if sample_format != -16 or channels not in (1, 2):
                 return
             pygame.mixer.set_num_channels(max(20, pygame.mixer.get_num_channels()))
-            pygame.mixer.set_reserved(19)
-            self.channels = [pygame.mixer.Channel(i) for i in range(19)]
+            pygame.mixer.set_reserved(20)
+            self.channels = [pygame.mixer.Channel(i) for i in range(20)]
             self.click = self._tone(rate, channels, 520, 0.075)
             self.engines = [
                 [
@@ -44,6 +45,7 @@ class Audio:
             self.scrape_level = 0.0
             self.families = [-1, -1]
             self.boost = self._tone(rate, channels, 220, 0.19)
+            self.shift = self._thump(rate, channels)
             self.available = True
         except pygame.error:
             pass
@@ -52,17 +54,18 @@ class Audio:
     def _engine(rate, channels, pitch, family=0):
         # A periodic firing waveform with low harmonics and exhaust pulses.
         count = round(rate * 0.25)
-        cycles = round(pitch * count / rate)
+        cycles = round(pitch * count / rate * (0.75, 1.0, 1.5, 1.5)[family])
         samples = array("h")
         for i in range(count):
             phase = math.tau * cycles * i / count
             value = int(
                 4400
                 * (
-                    0.63 * math.sin(phase)
-                    + (0.23 + family * 0.05) * math.sin(2 * phase + 0.4)
+                    0.48 * math.sin(phase)
+                    + (0.20 + family * 0.032) * math.sin(2 * phase + 0.4)
                     + 0.15 * math.sin(3 * phase + 0.8)
-                    + (0.07 + family * 0.03) * math.sin((5 + family) * phase)
+                    + (0.09 + family * 0.02) * math.sin((5 + family) * phase)
+                    + 0.08 * math.sin(phase * 0.5 * 2) * math.sin(phase * 3)
                 )
             )
             samples.extend([value] * channels)
@@ -98,15 +101,24 @@ class Audio:
     @staticmethod
     def _squeal(rate, channels):
         # Tonal friction with band-limited turbulence, looped without white hiss.
-        rng = random.Random(17)
         samples = array("h")
-        count = round(rate * 0.4)
-        low = 0.0
+        count = round(rate * 0.6)
         for i in range(count):
             t = math.tau * i / count
-            low = low * 0.90 + rng.uniform(-1, 1) * 0.10
-            phase = 320 * t + 1.8 * math.sin(3 * t) + 0.7 * math.sin(7 * t)
-            value = int(3400 * (0.65 * math.sin(phase) + 0.18 * math.sin(2 * phase) + low))
+            bend = 2.9 * math.sin(3 * t) + 1.2 * math.sin(7 * t)
+            # Periodic narrow-band oscillators: rubber stick-slip, not broadband hiss.
+            phase = 415 * t + bend
+            chatter = 0.74 + 0.26 * math.sin(11 * t + math.sin(2 * t))
+            value = int(
+                3300
+                * chatter
+                * (
+                    0.53 * math.sin(phase)
+                    + 0.24 * math.sin(522 * t - bend)
+                    + 0.14 * math.sin(668 * t + 2 * bend)
+                    + 0.09 * math.sin(2 * phase)
+                )
+            )
             samples.extend([value] * channels)
         return pygame.mixer.Sound(buffer=samples)
 
@@ -123,6 +135,15 @@ class Audio:
             signal = (white - smooth) * 0.55 if kind == "tyres" else smooth
             value = int(signal * 5200 * envelope)
             samples.extend([value] * channels)
+        if kind != "impact":
+            # Match the last few milliseconds to the start, without adding silence.
+            fade = min(count // 4, round(rate * 0.025))
+            for i in range(fade):
+                mix = i / max(1, fade - 1)
+                for c in range(channels):
+                    j = (count - fade + i) * channels + c
+                    first = c
+                    samples[j] = round(samples[j] * (1 - mix) + samples[first] * mix)
         return pygame.mixer.Sound(buffer=samples)
 
     def set_volume(self, volume):
@@ -155,6 +176,7 @@ class Audio:
                 for channel in bank:
                     channel.stop()
                 self.boosting[i] = False
+                self.last_gears[i] = 0
                 continue
             family = (
                 3 if car.vehicle.engine_layout == "v" else {3: 0, 4: 1, 6: 2}[car.vehicle.cylinders]
@@ -183,6 +205,10 @@ class Audio:
                 self.channels[15].play(self.boost)
                 self.channels[15].set_volume(self.volume * 0.3)
             self.boosting[i] = car.boosting
+            if self.last_gears[i] and self.last_gears[i] != car.gear:
+                self.channels[19].play(self.shift)
+                self.channels[19].set_volume(self.volume * 0.075)
+            self.last_gears[i] = car.gear
         tyre, ambience, surface = (self.channels[13], self.channels[14], self.channels[16])
         slip = max((abs(c.slip_angle) for c in cars if c), default=0) if active else 0
         target = min(1, max(0, (slip - 0.07) * 4))
@@ -217,6 +243,8 @@ class Audio:
                 channel.stop()
         if not active:
             self.channels[15].stop()
+            self.channels[19].stop()
+            self.channels[12].stop()
 
     def update_engine(self, speed, active):
         # Kept for callers that only need to silence audio.

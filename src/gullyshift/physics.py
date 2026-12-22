@@ -94,7 +94,10 @@ class Car:
         self.braking = controls.brake or controls.handbrake
         self.wheel_phase = (
             self.wheel_phase
-            + self.velocity.length() * METRES_PER_UNIT / self.vehicle.wheel_radius * dt
+            + self.velocity.dot(Vector2(math.cos(self.heading), math.sin(self.heading)))
+            * METRES_PER_UNIT
+            / self.vehicle.wheel_radius
+            * dt
         ) % math.tau
         v = self.vehicle
         forward = Vector2(math.cos(self.heading), math.sin(self.heading))

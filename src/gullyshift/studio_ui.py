@@ -1,6 +1,7 @@
 """Grid editor, file dialogs and history for Track Studio."""
 
 import copy
+import re
 import uuid
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from gullyshift import design as d
 from gullyshift.studio_data import (
     BOUNDS,
     GRID,
+    THEMES,
     compile_track,
     image_from_file,
     new_document,
@@ -56,6 +58,65 @@ class Studio:
         self.message = ""
         self.pending = None
         self.drag = None
+        self.draft_path = directory.parent / "studio-draft.json"
+        self.invalid_segments = set()
+        if self.draft_path.exists():
+            try:
+                self.doc = read_document(self.draft_path, draft=True)
+                self.message = "Recovered unsaved draft"
+            except (ValueError, OSError) as exc:
+                self.message = f"Could not recover draft: {exc}"
+
+    def autosave(self):
+        try:
+            if self.dirty:
+                write_document(self.draft_path, self.doc, draft=True)
+            else:
+                self.draft_path.unlink(missing_ok=True)
+        except (OSError, ValueError) as exc:
+            self.message = f"Draft not saved: {exc}"
+
+    def choose_theme(self):
+        self.modal = "theme"
+        self.dialog_title = "City theme"
+        self.choice = THEMES.index(self.doc["theme"]) if "theme" in self.doc else 0
+
+    def apply_theme(self):
+        theme = THEMES[self.choice]
+        self.change(lambda: self.doc.update(version=2, theme=theme))
+        self.close_modal()
+        self.message = "Draw a closed route or press F2 for a starter circuit"
+
+    def starter(self):
+        if self.doc["nodes"]:
+            self.message = "Starter circuit requires an empty route"
+            return
+        positions = ((320, 320), (960, 320), (1440, 320), (1440, 1120), (960, 1120), (320, 1120))
+
+        def build():
+            self.doc["nodes"] = [
+                {"x": x, "y": y, "kind": "curve", "start": i == 0, "gate": i in (1, 4)}
+                for i, (x, y) in enumerate(positions)
+            ]
+
+        self.change(build)
+        self.message = "Starter circuit ready. F5 test, Ctrl+S save."
+
+    def auto_gates(self):
+        nodes = self.doc["nodes"]
+        if len(nodes) < 4:
+            self.message = "Draw at least four connected points first"
+            return
+
+        def mark():
+            for i, node in enumerate(nodes):
+                node.update(start=i == 0, gate=i in (len(nodes) // 3, 2 * len(nodes) // 3))
+
+        if any(nodes[i]["kind"] == "junction" for i in (0, len(nodes) // 3, 2 * len(nodes) // 3)):
+            self.message = "Move planned gates away from junctions"
+            return
+        self.change(mark)
+        self.message = "Start and checkpoints set"
 
     @property
     def dirty(self):
@@ -69,6 +130,8 @@ class Studio:
             self.undo = self.undo[-80:]
             self.redo.clear()
             self.message = ""
+            self.invalid_segments.clear()
+            self.autosave()
 
     def history(self, redo=False):
         src, dst = (self.redo, self.undo) if redo else (self.undo, self.redo)
@@ -77,6 +140,8 @@ class Studio:
             self.doc = src.pop()
             self.selected = None
             self.message = ""
+            self.invalid_segments.clear()
+            self.autosave()
 
     def screen_point(self, pos):
         return Vector2(VIEW.center) + (Vector2(pos) - self.center) * self.zoom
@@ -235,8 +300,13 @@ class Studio:
                 if action == "Test Drive":
                     return track
                 self.message = "Track is valid"
+                self.invalid_segments.clear()
             except ValueError as exc:
                 self.message = str(exc)
+                match = re.match(r"Segments? ([0-9]+)(?:/([0-9]+))?", self.message)
+                self.invalid_segments = (
+                    {int(n) - 1 for n in match.groups() if n} if match else set()
+                )
         return None
 
     def open_document(self, doc):
@@ -245,6 +315,7 @@ class Studio:
         self.undo.clear()
         self.redo.clear()
         self.selected = None
+        self.autosave()
         self.message = "Track loaded" if doc["nodes"] else "New track"
         self.close_modal()
 
@@ -262,6 +333,7 @@ class Studio:
                 write_document(destination, candidate)
                 self.change(lambda: self.doc.update(name=value))
                 self.saved = copy.deepcopy(self.doc)
+                self.autosave()
                 self.message = "Track saved"
             elif mode == "title":
                 if not value or len(value) > 32 or not value.isprintable():
@@ -331,6 +403,13 @@ class Studio:
             if key == pygame.K_ESCAPE:
                 self.close_modal()
                 self.message = ""
+            elif self.modal == "theme":
+                if key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT):
+                    self.choice = (
+                        self.choice + (1 if key in (pygame.K_DOWN, pygame.K_RIGHT) else -1)
+                    ) % len(THEMES)
+                elif key == pygame.K_RETURN:
+                    self.apply_theme()
             elif self.modal == "load":
                 if key in (pygame.K_UP, pygame.K_DOWN):
                     self.choice = (self.choice + (1 if key == pygame.K_DOWN else -1)) % len(
@@ -350,6 +429,8 @@ class Studio:
             elif self.modal in ("leave", "overwrite", "replace", "import_replace"):
                 if key == pygame.K_y:
                     if self.modal == "leave":
+                        self.doc = copy.deepcopy(self.saved)
+                        self.autosave()
                         self.close_modal()
                         return "exit"
                     if self.modal == "replace":
@@ -390,6 +471,19 @@ class Studio:
             self.action("Save")
         elif ctrl and key == pygame.K_o:
             self.action("Load")
+        elif key == pygame.K_TAB:
+            self.tool = (self.tool + (-1 if event.mod & pygame.KMOD_SHIFT else 1)) % len(TOOLS)
+            self.selected = None
+        elif key == pygame.K_SPACE:
+            self.place(self.center)
+        elif key == pygame.K_F6:
+            self.action("Validate")
+        elif key == pygame.K_F2:
+            self.starter()
+        elif key == pygame.K_F3:
+            self.choose_theme()
+        elif key == pygame.K_F4:
+            self.auto_gates()
         elif key == pygame.K_F5:
             return self.action("Test Drive")
         elif key == pygame.K_F1:
@@ -433,6 +527,12 @@ class Studio:
             x, y = pos
             if VIEW.collidepoint(pos):
                 self.place(self.world_point(pos))
+            elif 20 <= x <= 110 and 64 <= y <= 95:
+                self.choose_theme()
+            elif 110 < x <= 225 and 64 <= y <= 95:
+                self.starter()
+            elif 225 < x <= 420 and 64 <= y <= 95:
+                self.auto_gates()
             elif 955 <= x <= 1260 and 100 <= y < 580:
                 self.tool = min(len(TOOLS) - 1, int((y - 100) // 40))
                 self.selected = None
@@ -455,6 +555,9 @@ class Studio:
         label(self.doc["name"] + (" *" if self.dirty else ""), 32, d.ORANGE, (360, 24))
         label(f"Width {self.doc['width']}", 22, d.MUTED, (800, 32))
         label("F1  Controls", 22, d.MUTED, (1110, 32))
+        theme_names = ("Lahore", "Karachi", "Islamabad", "Murree")
+        theme = theme_names[THEMES.index(self.doc["theme"])] if "theme" in self.doc else "Classic"
+        label(f"F3 {theme}  |  F2 Starter  |  F4 Checkpoints", 22, d.MUTED, (20, 70))
         canvas.set_clip(VIEW)
         pygame.draw.rect(canvas, d.PANEL, VIEW)
         for x in range(0, BOUNDS[0] + 1, GRID):
@@ -474,6 +577,9 @@ class Studio:
                 max(2, round(self.doc["width"] * self.zoom)),
             )
             pygame.draw.lines(canvas, d.ORANGE, len(nodes) > 3, pts, 2)
+            for i in self.invalid_segments:
+                if i < len(pts):
+                    pygame.draw.line(canvas, (235, 70, 61), pts[i], pts[(i + 1) % len(pts)], 6)
         for i, node in enumerate(nodes):
             pos = self.screen_point((node["x"], node["y"]))
             color = d.ORANGE if node["start"] else d.WHITE if node["gate"] else d.MUTED
@@ -515,6 +621,9 @@ class Studio:
                 )
             if self.selected == ("scenery", i):
                 pygame.draw.circle(canvas, d.ORANGE, pos, 12, 2)
+        center = Vector2(VIEW.center)
+        pygame.draw.line(canvas, d.MUTED, center - Vector2(8, 0), center + Vector2(8, 0))
+        pygame.draw.line(canvas, d.MUTED, center - Vector2(0, 8), center + Vector2(0, 8))
         canvas.set_clip(None)
         for i, tool in enumerate(TOOLS):
             y = 100 + 40 * i
@@ -543,15 +652,18 @@ class Studio:
                         d.ORANGE if first + j == self.choice else d.MUTED,
                         (290, 230 + j * 30),
                     )
+            elif self.modal == "theme":
+                for i, name in enumerate(theme_names):
+                    label(name, 32, d.ORANGE if i == self.choice else d.WHITE, (290, 230 + i * 58))
             elif self.modal == "help":
                 for i, line in enumerate(
                     (
                         "Road, Curve, Junction  Add points in route order",
-                        "Start, Checkpoint  Mark road points",
+                        "F2 Starter circuit   F3 City theme   F4 Set gates",
                         "Move  Select then place     Delete  Remove",
                         "R  Rotate scenery     Wheel  Zoom",
-                        "Arrows  Pan     Home  Fit     Ctrl+Z / Y  History",
-                        "Ctrl+S  Save     Ctrl+O  Load     F5  Test Drive",
+                        "Arrows Pan  Tab Tool  Space Place  Ctrl+Z / Y History",
+                        "Ctrl+S Save  Ctrl+O Load  F5 Test Drive  F6 Validate",
                     )
                 ):
                     label(line, 22, d.MUTED, (290, 230 + i * 38))

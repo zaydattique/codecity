@@ -33,10 +33,10 @@ def run_check(report_path: Path, capture_dir: Path | None = None) -> bool:
         report["checks"].append(name)
 
     def capture(game, name):
-        game.draw()
+        game.draw(capture=bool(capture_dir))
         if capture_dir:
             capture_dir.mkdir(parents=True, exist_ok=True)
-            pygame.image.save(game.window, str(capture_dir / f"{name}.png"))
+            pygame.image.save(game.capture_surface(), str(capture_dir / f"{name}.png"))
 
     try:
         pygame.display.init()
@@ -49,6 +49,9 @@ def run_check(report_path: Path, capture_dir: Path | None = None) -> bool:
         with tempfile.TemporaryDirectory(prefix="gullyshift-check-") as directory:
             path = isolated_settings(directory)
             game = Game(Settings(quality=0, volume=0), path)
+            report["initial_renderer"] = (
+                game.gpu.ctx.info["GL_RENDERER"] if game.gpu else "SDL software"
+            )
             capture(game, "01-menu")
             press(game, pygame.K_DOWN)
             press(game, pygame.K_RETURN)
@@ -73,7 +76,16 @@ def run_check(report_path: Path, capture_dir: Path | None = None) -> bool:
             require(game.screen == "menu", "Track Studio did not close")
             record("Track Studio navigation")
             # Recreate at the smaller saved resolution and low quality.
+            # SDL owns a single current GL context; release it before replacement.
+            if game.gpu:
+                game.gpu.release()
+                game.gpu = None
+            pygame.display.quit()
+            pygame.display.init()
             game = Game(load_settings(path), path)
+            report["small_renderer"] = (
+                game.gpu.ctx.info["GL_RENDERER"] if game.gpu else "SDL software"
+            )
             require(game.window.get_size() == (960, 540), "Small resolution failed")
             demo = Demo(game)
             seen = set()
@@ -112,6 +124,9 @@ def run_check(report_path: Path, capture_dir: Path | None = None) -> bool:
                 game.update(1 / 60, Input(throttle=1), Input(throttle=1))
             capture(game, "07-local")
             record("local race and pause")
+            if game.gpu:
+                game.gpu.release()
+                game.gpu = None
         report["passed"] = True
     except Exception:
         report["error"] = traceback.format_exc()
