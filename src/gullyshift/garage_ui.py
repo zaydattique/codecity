@@ -227,8 +227,13 @@ class GarageScreen:
             elif self.profile.finishes < spec.finishes:
                 status = f"Finish {spec.finishes} {'circuit' if spec.finishes == 1 else 'circuits'}"
             else:
-                status = f"{spec.cost} CR"
+                status = f"{spec.cost} CR  /  " + (
+                    "Ready" if self.profile.credits >= spec.cost else "Locked"
+                )
             label(status, 22, d.MUTED, (64, y + 42))
+        if self.spec.id not in self.profile.builds:
+            progress = min(self.profile.credits, self.spec.cost)
+            label(f"{progress} / {self.spec.cost} CR", 22, d.ORANGE, (48, 380))
         label(f"{self.index + 1} / {len(self.catalog)}", 18, d.MUTED, (395, 386), "topright")
         tune = self.build.tune(self.spec)
         stats = (

@@ -66,4 +66,4 @@ Implement one phase/checkpoint per tested PR. Preserve current working release, 
 
 Phase 9 implements the six core vehicle checkpoints. See [roster evidence](docs/PHASE9_ROSTER.md) for measured handling and remaining human checks. Optional 9G is deferred.
 
-Phase 10 implements four closed city circuits with distinct scenery and route layouts. Murree uses a flat physics surface with visual hills. See [city verification](docs/PHASE10_CITIES.md) for automated checks and native acceptance limits. Phase 11 has not started.
+Phase 10 implements four closed city circuits with distinct scenery and route layouts. Murree uses a flat physics surface with visual hills. See [city verification](docs/PHASE10_CITIES.md) for automated checks and native acceptance limits. Phase 11 adds local career medals, atomic reward receipts, a city event selector and circuit difficulty. See [career verification](docs/PHASE11_CAREER.md). Phase 12 has not started.

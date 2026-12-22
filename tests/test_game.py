@@ -119,6 +119,7 @@ def test_countdown_pause_and_results_flow(game, monkeypatch):
     def finish(previous, car, dt):
         game.race.finished = True
         game.race.elapsed = 30
+        game.race.completed = 3
         game.race.lap_times = [10, 10, 10]
 
     monkeypatch.setattr(game.race, "step", finish)
@@ -126,7 +127,7 @@ def test_countdown_pause_and_results_flow(game, monkeypatch):
     assert game.screen == "results"
     assert game.path.with_name("events.json").exists()
     assert game.profile.finishes == 1
-    assert game.profile.credits == 250
+    assert game.profile.credits == 500
     assert game.garage_path.exists()
     game.update(0.1, Input())
     assert game.profile.finishes == 1

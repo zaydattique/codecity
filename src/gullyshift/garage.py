@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from gullyshift.body_styles import STYLES
+from gullyshift.career import validate_career
 from gullyshift.resources import resource_root
 
 PAINTS = ((241, 105, 40), (65, 132, 166), (194, 185, 158), (114, 148, 108))
@@ -102,7 +103,11 @@ class Profile:
         default_factory=lambda: {"alto": Build(), "wagon": Build(), "badal": Build()}
     )
 
+    medals: dict[str, int] = field(default_factory=dict)
+    awards: dict[str, dict] = field(default_factory=dict)
+
     def validate(self, catalog: tuple[CarSpec, ...]):
+        validate_career(self.medals, self.awards)
         ids = {car.id for car in catalog}
         if (
             type(self.credits) is not int
@@ -155,12 +160,6 @@ class Profile:
         self.credits -= cost
         build.levels[category] += 1
 
-    def reward(self, drift: int) -> int:
-        reward = 250 + min(150, max(0, drift) // 20)
-        self.credits += reward
-        self.finishes += 1
-        return reward
-
 
 def load_profile(path: Path, catalog: tuple[CarSpec, ...]) -> Profile:
     if not path.exists():
@@ -168,10 +167,13 @@ def load_profile(path: Path, catalog: tuple[CarSpec, ...]) -> Profile:
         profile.validate(catalog)
         return profile
     try:
-        if path.stat().st_size > 16384:
+        if path.stat().st_size > 16 * 1024 * 1024:
             raise ValueError("Garage file is too large")
         obj = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(obj, dict) or set(obj) != {"credits", "finishes", "active", "builds"}:
+        if not isinstance(obj, dict) or set(obj) not in (
+            {"credits", "finishes", "active", "builds"},
+            {"credits", "finishes", "active", "builds", "medals", "awards"},
+        ):
             raise ValueError("Invalid garage fields")
         builds = obj.pop("builds")
         if not isinstance(builds, dict):
