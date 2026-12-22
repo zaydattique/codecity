@@ -121,3 +121,4 @@
 - tests/test_career.py checks payouts, isolation, persistence and difficulty.
 - docs/PHASE11_CAREER.md records economy rules and verification limits.
 - docs/career/phase11-career.mp4 records the real final time trial, reward and purchase flow.
+- docs/career/benchmark-*-linux.json records headless circuit and local frame times.
