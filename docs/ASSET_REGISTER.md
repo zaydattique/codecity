@@ -42,7 +42,7 @@ All new meshes/materials/audio are generated from source, authored for GULLYSHIF
 
 See PHASE9_ROSTER.md for Toyota source links. Existing vehicle simulation is game-tuned.
 
-| Original code/asset | SHA-256 |
+| PR 25 historical code/asset | SHA-256 |
 | --- | --- |
 | src/gullyshift/gl_renderer.py | 5191be85e7d4800b5c02d62a2923f351c89d5d12ab6199aa6ec09d4af2c0ded3 |
 | src/gullyshift/vehicle_geometry.py | 2fee8e92a482eed464f0515c718893cdd0bff25ff2efb51056e7b24c4a51a006 |
@@ -50,3 +50,32 @@ See PHASE9_ROSTER.md for Toyota source links. Existing vehicle simulation is gam
 | assets/barlow-bold.b85 (existing OFL font) | 8bd1574b1e9eeea86e309e4deeb53736a4ad1e0aafc9b36cb48e23e88c6b2f6e |
 
 ModernGL 5.13.0 and glcontext 3.0.0 now pinned runtime dependencies (MIT); source links and packaged licences in scripts/THIRD_PARTY.txt and wheel metadata. No API or runtime internet required. Barlow Condensed remains OFL; Pygame CE LGPL notice continues to be distributed. Local user-provided PNGs are validated and are not shipped with the package.
+
+## Post-PR 25 inventory
+
+The GULLYSHIFT project authored the six coachwork drawings, trim, wheel geometry, city modules, vegetation, aggregate map, direction sign layout, materials, PCM synthesis and all game captures. The original work is included under project rights. No third-party vehicle files, recordings, photos or maps were imported. No separate licence to manufacturer assets or trademarks is implied. The six GSM files are ordered as the six rows of the dimensions table. Independent multi-angle verification of exact trim and silhouette is incomplete.
+
+Wagon R and Cultus now use three-cylinder firing cadence. See the [Wagon R specifications](https://www.pakwheels.com/new-cars/suzuki/wagon-r/specifications/) and [Suzuki Cultus brochure](https://suzukipakistan.com/api/media/file/Cultus%20Brochure%20Updated%2027.06.2025.pdf). Engine sounds are synthesised approximations. Other performance values are game tuning.
+
+The sign maker rasterises English in the bundled Barlow Condensed (OFL, assets/OFL.txt) and Urdu in Google Noto Naskh Arabic Bold (SIL OFL 1.1, [upstream](https://github.com/googlefonts/noto-fonts/tree/main/hinted/ttf/NotoNaskhArabic), Debian fonts-noto-core, unmodified build font). Only the original sign artwork is shipped from the latter. No external font loader is needed in game. JPEG evidence in docs/road-test is resized from game captures. See [baking and capture instructions](ROAD_TEST.md).
+
+| File | SHA-256 |
+| --- | --- |
+| /usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf | b5cbcb561b4b540ff11d7b6934577dbbbbb9e1d152d47f6f31f19176d58ff39c |
+| assets/aggregate.rgba | 33565207d286c5cfacfcf2b264ccbaa946d059f7ac54703d9f6de7fbb46e725c |
+| assets/body-0.gsm | bc85c86bfefc90c5bd4708ab110189ec9f7cdcf3e44d076040f0e78a77195949 |
+| assets/body-1.gsm | 69518c5da10c95d17146056f823ba9ffb448dda0a4c8a0fbd29d333a85568a94 |
+| assets/body-2.gsm | 87a7bbf8b3cd95870232a2fea2b0ff4998cc5ec5fc6221ccc826695f0da3d848 |
+| assets/body-3.gsm | 2337927296859b710df0588911828582089dca7bb506bc3bafea7cdf03cf6cba |
+| assets/body-4.gsm | c92f321e5b5a6bd87dd6230d61dd4ba7b7bd4e13e7dfd7fb4fad58ce6223839b |
+| assets/body-5.gsm | 5c450655224aa2ac5ece1aa772886c9eb4f94a0f923cbef0b40fe61db34f2f6a |
+| assets/directions.png | 8632356f476da0b187497725de6925a771bddcf0cfaf62eebe254bcb5b81dc69 |
+| scripts/bake.py | b7cc4ef716fbfacea71f687833046c2689082d61dae41da91fa42dfc003c0e5c |
+| scripts/lettering.py | 443395982a362c748dd46f514bc806a14b42a8e03b72699b51651d8c86ec9a97 |
+| src/gullyshift/audio.py | 7f5d6679297c6054cef8ca2f5a5a40cd452ee404073fe906203ddb110034d8f0 |
+| src/gullyshift/avenue.py | 954bbfbea51125597253db8de64ab2bf0aea4b67b34c44b48e699438f800e4c9 |
+| src/gullyshift/coachwork.py | 11bfffc8b859dd452c7ca764424a3ffba59698072e25ee0772b5e0fd131efffe |
+| src/gullyshift/gl_renderer.py | 97f40a95aa4d3ae26cc478d08006e92c2093905ed80541a84c518112e9a4137c |
+| src/gullyshift/materials.py | 7d0f43c7236fe797750c5f90323cfbdb33086be46773850a865334b47de21dd8 |
+| src/gullyshift/meshpack.py | bf496a59780247bfe955cfd1d5f99aa7b9dc31900810ced2eccdf9b7fe6d0ce3 |
+| src/gullyshift/vehicle_geometry.py | a06ba317492132c935d367c7257a39c5ef5db8392b5c4b3b9c500b6d47167b9d |

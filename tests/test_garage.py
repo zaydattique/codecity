@@ -214,7 +214,8 @@ def test_roster_meshes_and_lamps_are_distinct():
     assert len({body_mesh(Build().appearance(spec)) for spec in catalog}) == 6
     assert len({str(rear_lamps(spec.body)) for spec in catalog}) == 6
     assert [VEHICLES[spec.id].drive for spec in catalog] == ["FWD"] * 3 + ["RWD"] * 3
-    assert [VEHICLES[spec.id].cylinders for spec in catalog] == [3, 4, 4, 4, 6, 6]
+    # The Pakistan Wagon R and Cultus both use the three-cylinder K10B.
+    assert [VEHICLES[spec.id].cylinders for spec in catalog] == [3, 3, 3, 4, 6, 6]
 
 
 def test_garage_scroll_purchase_and_suspension(tmp_path):

@@ -56,6 +56,7 @@ class Car:
     steer_angle: float = 0
     rear_lock: float = 0
     longitudinal_accel: float = 0
+    lateral_accel: float = 0
     slip_angle: float = 0
     front_grip: float = 1
     rear_grip: float = 1
@@ -109,8 +110,11 @@ class Car:
         target_steer *= 1 - 0.55 * self.damage.steering / 100
         rate = 1.9 * (self.tune.handling / 1.35) / (1 + speed / 55)
         self.steer_angle += clamp(target_steer - self.steer_angle, -rate * dt, rate * dt)
+        recovery = 0.43 + 0.19 * min(1, abs(self.slip_angle) * 3) + 0.10 * min(1, speed / 22)
+        if wet or self.surface != "asphalt":
+            recovery += 0.13
         self.rear_lock += (float(controls.handbrake) - self.rear_lock) * (
-            1 - math.exp(-dt / (0.20 if controls.handbrake else 0.55))
+            1 - math.exp(-dt / (0.20 if controls.handbrake else recovery))
         )
         throttle = clamp(controls.throttle, 0, 1)
         self.throttle_load += (throttle - self.throttle_load) * (1 - math.exp(-dt / 0.12))
@@ -160,7 +164,12 @@ class Car:
         front_load = v.mass * GRAVITY * v.front_fraction - transfer
         rear_load = v.mass * GRAVITY - front_load
         grass = controls.grass or self.surface == "grass"
-        mu = v.friction * (self.tune.grip / 8.5) * (0.72 if wet else 1) * (0.55 if grass else 1)
+        mu = (
+            v.friction
+            * (self.tune.grip / 8.5)
+            * (0.72 if wet else 1)
+            * (0.55 if grass else 0.74 if self.surface == "gravel" else 1)
+        )
         mu *= 1 - 0.40 * self.damage.tyres / 100
         # Road-car balance favours front saturation before rear saturation.
         front_cap, rear_cap = mu * front_load * 0.90, mu * rear_load * 1.08
@@ -211,6 +220,7 @@ class Car:
             yaw_accel += clamp((desired - self.yaw_rate) * 4, -6, 6) * (1 - 0.75 * self.rear_lock)
         ax = (fx_f * math.cos(self.steer_angle) + fx_r - fy_f * math.sin(self.steer_angle)) / v.mass
         self.longitudinal_accel = ax
+        self.lateral_accel = ay
         # Account for rotation of the body frame when integrating world velocity.
         new_vx = vx + (ax + self.yaw_rate * vy) * dt
         new_vy = vy + (ay - self.yaw_rate * vx) * dt
@@ -248,6 +258,8 @@ class Car:
             elif rpm < 1800 and self.gear > 1:
                 self.gear -= 1
                 self.shift_time = 0.12
+        if self.shift_time > 0.115:
+            rpm = abs(vx) / v.wheel_radius * v.gears[self.gear - 1] * v.final_drive * 60 / math.tau
         target = clamp(rpm, 850 + throttle * 400, 6800)
         self.rpm += (target - self.rpm) * (1 - math.exp(-dt / 0.09))
 
@@ -270,7 +282,13 @@ class Car:
             center, tangent, distance = track.nearest(self.position)
             self.road_tangent = tangent
             limit = track.width / 2 - RADIUS
-            self.surface = "grass" if distance > limit - 8 else "asphalt"
+            self.surface = (
+                "grass"
+                if distance > limit - 8
+                else "gravel"
+                if distance > limit - 11
+                else "asphalt"
+            )
             if distance > limit:
                 normal = (center - self.position).normalize()
                 self.position = center - normal * limit

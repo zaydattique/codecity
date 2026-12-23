@@ -1,0 +1,111 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "video_driver": "offscreen",
+  "conditions": "60 warmup, uncapped real update and draw including swap, no capture",
+  "results": [
+    {
+      "backend": "software",
+      "adapter": "SDL software",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": 1,
+      "mode": "circuit",
+      "weather": "day dry",
+      "frames": 120,
+      "fps": 25.25,
+      "p95_ms": 65.483,
+      "median_ms": 37.048,
+      "update_median_ms": 2.808,
+      "draw_median_ms": 33.173
+    },
+    {
+      "backend": "software",
+      "adapter": "SDL software",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": 0,
+      "mode": "circuit",
+      "weather": "night rain",
+      "frames": 120,
+      "fps": 14.33,
+      "p95_ms": 138.886,
+      "median_ms": 55.99,
+      "update_median_ms": 3.584,
+      "draw_median_ms": 51.351
+    },
+    {
+      "backend": "software",
+      "adapter": "SDL software",
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": 0,
+      "mode": "local",
+      "weather": "night rain",
+      "frames": 120,
+      "fps": 16.33,
+      "p95_ms": 119.344,
+      "median_ms": 52.348,
+      "update_median_ms": 0.167,
+      "draw_median_ms": 52.224
+    },
+    {
+      "backend": "opengl",
+      "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": 1,
+      "mode": "circuit",
+      "weather": "day dry",
+      "frames": 120,
+      "fps": 2.4,
+      "p95_ms": 911.455,
+      "median_ms": 318.289,
+      "update_median_ms": 2.706,
+      "draw_median_ms": 314.898
+    },
+    {
+      "backend": "opengl",
+      "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "resolution": [
+        1280,
+        720
+      ],
+      "quality": 0,
+      "mode": "circuit",
+      "weather": "night rain",
+      "frames": 120,
+      "fps": 5.78,
+      "p95_ms": 378.241,
+      "median_ms": 134.251,
+      "update_median_ms": 3.05,
+      "draw_median_ms": 130.077
+    },
+    {
+      "backend": "opengl",
+      "adapter": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "resolution": [
+        960,
+        540
+      ],
+      "quality": 0,
+      "mode": "local",
+      "weather": "night rain",
+      "frames": 120,
+      "fps": 6.13,
+      "p95_ms": 358.388,
+      "median_ms": 145.306,
+      "update_median_ms": 0.157,
+      "draw_median_ms": 143.719
+    }
+  ]
+}

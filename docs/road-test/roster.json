@@ -1,0 +1,71 @@
+{
+  "conditions": "Dry straight, stock builds, 120 Hz, assist off, identical input",
+  "cars": [
+    {
+      "id": "alto",
+      "drive": "FWD",
+      "seconds_to_kmh": {
+        "60": 7.508,
+        "100": 19.05
+      },
+      "speed_after_45s_kmh": 125,
+      "braking_60_to_1_metres": 20.74,
+      "slip_after_1s_degrees": -1.37
+    },
+    {
+      "id": "wagon",
+      "drive": "FWD",
+      "seconds_to_kmh": {
+        "60": 6.517,
+        "100": 15.967
+      },
+      "speed_after_45s_kmh": 122,
+      "braking_60_to_1_metres": 22.67,
+      "slip_after_1s_degrees": -1.93
+    },
+    {
+      "id": "badal",
+      "drive": "FWD",
+      "seconds_to_kmh": {
+        "60": 5.65,
+        "100": 13.45
+      },
+      "speed_after_45s_kmh": 138,
+      "braking_60_to_1_metres": 19.72,
+      "slip_after_1s_degrees": -1.14
+    },
+    {
+      "id": "raat",
+      "drive": "RWD",
+      "seconds_to_kmh": {
+        "60": 3.767,
+        "100": 8.608
+      },
+      "speed_after_45s_kmh": 147,
+      "braking_60_to_1_metres": 17.52,
+      "slip_after_1s_degrees": -1.55
+    },
+    {
+      "id": "mark_ii",
+      "drive": "RWD",
+      "seconds_to_kmh": {
+        "60": 2.933,
+        "100": 6.008
+      },
+      "speed_after_45s_kmh": 168,
+      "braking_60_to_1_metres": 16.18,
+      "slip_after_1s_degrees": -2.11
+    },
+    {
+      "id": "safar",
+      "drive": "RWD",
+      "seconds_to_kmh": {
+        "60": 2.642,
+        "100": 5.258
+      },
+      "speed_after_45s_kmh": 177,
+      "braking_60_to_1_metres": 15.13,
+      "slip_after_1s_degrees": -2.2
+    }
+  ]
+}

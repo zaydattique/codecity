@@ -360,6 +360,7 @@ class Camera:
         self.position = car.position.copy()
         self.mode = 2
         self.fov = 1
+        self.lag = self.offset = self.spread = self.yaw_velocity = 0.0
         self.perspective = Perspective(street)
 
     def cycle(self):
@@ -372,7 +373,17 @@ class Camera:
         delta = math.atan2(
             math.sin(car.heading - self.heading), math.cos(car.heading - self.heading)
         )
-        self.heading += delta * (1 - math.exp(-8 * dt))
+        dt = min(0.1, dt)
+        decay = math.exp(-9 * dt)
+        self.lag += (max(-2, min(4, car.longitudinal_accel * 0.52)) - self.lag) * (1 - decay)
+        self.offset += (max(-5, min(5, car.yaw_rate * -4)) - self.offset) * (1 - decay)
+        self.spread += (min(0.205, car.speed_kmh * 0.0015) - self.spread) * (1 - math.exp(-4 * dt))
+        error = delta + max(-0.29, min(0.29, car.slip_angle * 0.56 + car.yaw_rate * 0.058))
+        omega = 13.0
+        exp = math.exp(-omega * dt)
+        rate = self.yaw_velocity - omega * error
+        self.heading += error + (-error + rate * dt) * exp
+        self.yaw_velocity = (self.yaw_velocity - rate * omega * dt) * exp
 
     def render(
         self, target: pygame.Surface, car: Car, gate=None, rear=False, effects=None, vehicles=()

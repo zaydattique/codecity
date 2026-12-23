@@ -17,6 +17,9 @@ class Settings:
     rain: bool = False
     assist: bool = False
     fov: int = 1
+    engine: int = 90
+    effects: int = 80
+    music: int = 0
 
     def validate(self) -> None:
         if type(self.resolution) is not int or not 0 <= self.resolution < len(RESOLUTIONS):
@@ -31,6 +34,9 @@ class Settings:
             raise ValueError("Invalid driving assist")
         if type(self.fov) is not int or not 0 <= self.fov <= 2:
             raise ValueError("Invalid camera field of view")
+        for level in (self.engine, self.effects, self.music):
+            if type(level) is not int or not 0 <= level <= 100:
+                raise ValueError("Invalid mix level")
         if type(self.volume) is not int or not 0 <= self.volume <= 100:
             raise ValueError("Invalid volume")
 
@@ -54,6 +60,8 @@ def load_settings(path: Path) -> Settings:
         if not isinstance(obj, dict) or set(obj) not in (
             {"resolution", "quality", "volume"},
             {"resolution", "quality", "volume", "lighting", "rain"},
+            {"resolution", "quality", "volume", "lighting", "rain", "assist"},
+            {"resolution", "quality", "volume", "lighting", "rain", "assist", "fov"},
             set(asdict(Settings())) - {"fov"},
             set(asdict(Settings())),
         ):

@@ -34,6 +34,8 @@ VEHICLES = {
     "alto": Vehicle(
         cylinders=3,
         mass=850,
+        wheel_radius=0.28,
+        final_drive=4.38,
         wheelbase=2.46,
         front_fraction=0.62,
         inertia=1120,
@@ -47,6 +49,9 @@ VEHICLES = {
     "wagon": Vehicle(
         mass=1050,
         wheelbase=2.40,
+        wheel_radius=0.28,
+        cylinders=3,
+        final_drive=4.2,
         front_fraction=0.61,
         inertia=1600,
         drive="FWD",
@@ -61,6 +66,7 @@ VEHICLES = {
         cylinders=6,
         mass=1510,
         wheelbase=2.73,
+        wheel_radius=0.315,
         front_fraction=0.54,
         inertia=2550,
         torque=290,
@@ -68,16 +74,21 @@ VEHICLES = {
         rear_stiffness=85000,
         drag_area=0.73,
     ),
-    "raat": Vehicle(),
+    "raat": Vehicle(
+        mass=1040, wheelbase=2.4, wheel_radius=0.29, torque=164, inertia=1670, final_drive=4.1
+    ),
     "badal": Vehicle(
         mass=1050,
-        wheelbase=2.35,
+        wheelbase=2.425,
+        wheel_radius=0.285,
+        cylinders=3,
+        final_drive=4.14,
         front_fraction=0.61,
         inertia=1470,
         drive="FWD",
         front_stiffness=68000,
         rear_stiffness=62000,
-        torque=175,
+        torque=104,
         drag_area=0.68,
         height=0.55,
     ),
@@ -85,7 +96,9 @@ VEHICLES = {
         cylinders=6,
         engine_layout="v",
         mass=1580,
-        wheelbase=2.8,
+        wheelbase=2.85,
+        wheel_radius=0.315,
+        gears=(3.52, 2.04, 1.4, 1.0, 0.716, 0.586),
         front_fraction=0.52,
         inertia=2780,
         torque=320,
@@ -123,14 +136,17 @@ class Damage:
             if abs(longitudinal) >= abs(lateral)
             else ("left" if lateral < 0 else "right")
         )
-        self.scratches = min(100, self.scratches + abs(tangent_speed) * dt * 0.4)
+        wear = min(0.35, abs(tangent_speed) * dt * 0.4)
+        self.scratches = min(100, self.scratches + wear)
+        if wear and region in ("left", "right"):
+            setattr(self, region, max(getattr(self, region), min(12, getattr(self, region) + wear)))
         severity = max(0, delta_v - 1.5)
         if not severity:
             return
         amount = severity * severity * 0.42
         setattr(self, region, min(100, getattr(self, region) + amount))
         self.tyres = min(100, self.tyres + amount * 0.22)
-        self.steering = min(100, self.steering + amount * (0.65 if region == "front" else 0.2))
+        self.steering = min(100, self.steering + amount * (0.65 if region == "front" else 0.43))
         self.engine = min(100, self.engine + amount * (0.8 if region == "front" else 0.12))
         self.totaled = delta_v >= 16 or max(self.front, self.rear, self.left, self.right) >= 95
 

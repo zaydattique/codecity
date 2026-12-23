@@ -4,7 +4,7 @@ An offline urban arcade racer set on fictional streets inspired by Lahore. The g
 
 ## Current build
 
-The 0.8.0 release candidate adds a real OpenGL backend, original dimension-based 3D vehicles and themed Track Studio drafts. Production visual and Windows hardware acceptance are not complete. See [Phase 12–13 verification](docs/PHASE12_13_RELEASE.md). Phase 6 added a standalone release builder, an offline release check and a repeatable driving demo. Local split-screen racing supports independent controls, day and night lighting, rain and sound. Track Studio creates, tests and shares local circuits. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
+The latest build uses six original body drawings, instanced planting, shadow maps, wet street reflections and a driving mix generated from RPM, load and slip. See the [visual comparison, performance results and Studio walkthrough](docs/ROAD_TEST.md). Visual acceptance and Windows laptop testing remain open. Local split-screen racing supports independent controls, day and night lighting, rain and sound. Track Studio creates, tests and shares local circuits. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
 
 ## Phase 7 driving
 
@@ -14,19 +14,29 @@ See [Phase 7 driving verification](docs/PHASE7_DRIVING_CHECK.md) for traces, the
 
 ## Screenshots
 
-These captures come from the running game using the release check.
+These captures come from the running OpenGL game via scripts/proof.py.
 
-![Main menu](docs/screenshots/menu.png)
+![Main menu](docs/road-test/menu.jpg)
 
-![Chase camera](docs/screenshots/chase.png)
+![Chase camera](docs/road-test/canal_ring-day.jpg)
 
-![Garage](docs/screenshots/garage.png)
+![Garage](docs/road-test/safar-garage.jpg)
 
-![Local Race](docs/screenshots/local-race.png)
+![Local Race](docs/road-test/local.jpg)
 
 The garage includes six original unbranded cars, paint, wheels, decals and persistent performance upgrades. Circuit finishes earn credits. The driving system includes reverse, nitro, checkpoints, drift combos, countdown, pause, restart and three camera views. Local Race supports two players on one keyboard.
 
-## Install
+## Offline Windows x64 package
+
+Install 64-bit CPython 3.12 with the Python launcher before going offline. Extract the entire Windows wheel archive into a new folder and open PowerShell in that folder.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-and-run.ps1
+```
+
+The installer checks the manifest, creates a local virtual environment and uses only the supplied wheels. Relaunch with `.\.venv\Scripts\python.exe -m gullyshift`. Run `.\.venv\Scripts\python.exe laptop.py` for the ten-minute timed check using a temporary profile. The package contains Python wheels and requires a local interpreter.
+
+## Install from source
 
 Use Python 3.12. If `py -3.12 --version` reports no runtime on Windows, install it with
 
@@ -185,4 +195,4 @@ Use `software` instead of `opengl` to force the fallback. The diagnostic script 
 .\.venv\Scripts\python.exe scripts/verify_upgrade.py --measure native-benchmark.json --frames 300
 ```
 
-Capture mode requires ffmpeg on PATH and produces a silent real simulation-time video and screenshots: `python scripts/verify_upgrade.py --capture qa-captures`. The normal game has no ffmpeg dependency. The measured Linux CPU OpenGL adapter missed the performance target. The capture is not evidence of physical laptop FPS or audio quality.
+Use `python scripts/film.py lap.mp4` for an uninterrupted simulation-clock export with game audio and a CSV trace. See [road test](docs/ROAD_TEST.md) for the city, recovery and Studio captures. The older ffmpeg capture command produces a silent diagnostic video and screenshots via `python scripts/verify_upgrade.py --capture qa-captures`. The normal game has no ffmpeg dependency. The measured Linux CPU OpenGL adapter missed the performance target. The capture is not evidence of physical laptop FPS or audio quality.

@@ -1,4 +1,4 @@
-"""Bounded, locally synthesized engine, tyre, impact and rain audio."""
+"""Phase-continuous PCM shared by SDL playback and deterministic recording."""
 
 import math
 import random
@@ -8,245 +8,254 @@ import pygame
 
 
 class Audio:
-    def __init__(self, volume: int):
+    def __init__(self, volume):
         self.available = False
-        self.volume = volume / 100
-        self.engines = []
         self.channels = []
-        self.buckets = [-1, -1]
-        self.cooldown = 0
-        self.boosting = [False, False]
-        self.last_gears = [0, 0]
-        self.voice_levels = [0.0, 0.0]
-        self.tyre_level = 0.0
+        self.set_volume(volume)
+        self.engine = self.effects = 1.0
+        self.music = 0.0
+        self.rate = 22050
+        self.stereo = False
+        self.phase = [0.0, 0.0, 0.0]
+        self.pitch = [0.0, 0.0, 0.0]
+        self.load = [0.0, 0.0, 0.0]
+        self.gear = [0, 0, 0]
+        self.tyre_level = self.scrape_level = self.shift = self.crash = 0.0
+        self.whine = self.time = self.air = self.low = self.remainder = 0.0
+        self.random = random.Random(7601)
+        self.capture = None
+        self.music_loop = None
+        self.idle = True
         try:
             if not pygame.mixer.get_init():
-                pygame.mixer.init(frequency=22050, size=-16, channels=1, buffer=512)
-            rate, sample_format, channels = pygame.mixer.get_init()
-            if sample_format != -16 or channels not in (1, 2):
+                pygame.mixer.init(frequency=self.rate, size=-16, channels=1, buffer=256)
+            self.rate, bits, count = pygame.mixer.get_init()
+            if bits != -16 or count not in (1, 2):
                 return
-            pygame.mixer.set_num_channels(max(20, pygame.mixer.get_num_channels()))
-            pygame.mixer.set_reserved(20)
-            self.channels = [pygame.mixer.Channel(i) for i in range(20)]
-            self.click = self._tone(rate, channels, 520, 0.075)
-            self.engines = [
-                [
-                    self._engine(rate, channels, pitch, family)
-                    for pitch in (42, 62, 85, 115, 150, 195)
-                ]
-                for family in range(4)
-            ]
-            self.tyres = self._squeal(rate, channels)
-            self.rain = self._noise(rate, channels, 0.5, "rain")
-            self.impact = self._noise(rate, channels, 0.22, "impact")
-            self.heavy_impact = self._thump(rate, channels)
-            self.scrape = self._noise(rate, channels, 0.35, "tyres")
-            self.wind = self._noise(rate, channels, 0.5, "rain")
-            self.scrape_level = 0.0
-            self.families = [-1, -1]
-            self.boost = self._tone(rate, channels, 220, 0.19)
-            self.shift = self._thump(rate, channels)
+            self.stereo = count == 2
+            pygame.mixer.set_num_channels(max(8, pygame.mixer.get_num_channels()))
+            pygame.mixer.set_reserved(4)
+            self.channels = [pygame.mixer.Channel(i) for i in range(4)]
+            self.click = pygame.mixer.Sound(
+                buffer=self.pcm(
+                    array(
+                        "h",
+                        (
+                            int(
+                                4100
+                                * math.sin(i * math.tau * 550 / self.rate)
+                                * math.exp(-70 * i / self.rate)
+                            )
+                            for i in range(self.rate // 15)
+                        ),
+                    )
+                )
+            )
             self.available = True
         except pygame.error:
-            pass
+            return
 
-    @staticmethod
-    def _engine(rate, channels, pitch, family=0):
-        # A periodic firing waveform with low harmonics and exhaust pulses.
-        count = round(rate * 0.25)
-        cycles = round(pitch * count / rate * (0.75, 1.0, 1.5, 1.5)[family])
-        samples = array("h")
-        for i in range(count):
-            phase = math.tau * cycles * i / count
-            value = int(
-                4400
-                * (
-                    0.48 * math.sin(phase)
-                    + (0.20 + family * 0.032) * math.sin(2 * phase + 0.4)
-                    + 0.15 * math.sin(3 * phase + 0.8)
-                    + (0.09 + family * 0.02) * math.sin((5 + family) * phase)
-                    + 0.08 * math.sin(phase * 0.5 * 2) * math.sin(phase * 3)
-                )
-            )
-            samples.extend([value] * channels)
-        return pygame.mixer.Sound(buffer=samples)
-
-    @staticmethod
-    def _thump(rate, channels):
-        samples = array("h")
-        rng = random.Random(83)
-        count = round(rate * 0.5)
-        for i in range(count):
-            t = i / rate
-            envelope = min(1, t * 500) * math.exp(-t * 12)
-            signal = (
-                math.sin(math.tau * (70 * t - 35 * t * t)) * 0.7
-                + rng.uniform(-1, 1) * math.exp(-t * 55) * 0.3
-            )
-            samples.extend([int(9000 * signal * envelope)] * channels)
-        return pygame.mixer.Sound(buffer=samples)
-
-    @staticmethod
-    def _tone(rate, channels, pitch, duration, loop=False):
-        samples = array("h")
-        count = int(rate * duration)
-        cycles = round(pitch * count / rate) if loop else pitch * count / rate
-        for i in range(count):
-            phase = math.tau * cycles * i / count
-            envelope = 1 if loop else (1 - i / count) ** 2
-            value = int(3500 * (math.sin(phase) + 0.24 * math.sin(phase * 2)) * envelope)
-            samples.extend([value] * channels)
-        return pygame.mixer.Sound(buffer=samples)
-
-    @staticmethod
-    def _squeal(rate, channels):
-        # Tonal friction with band-limited turbulence, looped without white hiss.
-        samples = array("h")
-        count = round(rate * 0.6)
-        for i in range(count):
-            t = math.tau * i / count
-            bend = 2.9 * math.sin(3 * t) + 1.2 * math.sin(7 * t)
-            # Periodic narrow-band oscillators: rubber stick-slip, not broadband hiss.
-            phase = 415 * t + bend
-            chatter = 0.74 + 0.26 * math.sin(11 * t + math.sin(2 * t))
-            value = int(
-                3300
-                * chatter
-                * (
-                    0.53 * math.sin(phase)
-                    + 0.24 * math.sin(522 * t - bend)
-                    + 0.14 * math.sin(668 * t + 2 * bend)
-                    + 0.09 * math.sin(2 * phase)
-                )
-            )
-            samples.extend([value] * channels)
-        return pygame.mixer.Sound(buffer=samples)
-
-    @staticmethod
-    def _noise(rate, channels, duration, kind):
-        rng = random.Random(52)
-        samples = array("h")
-        smooth = 0
-        count = int(rate * duration)
-        for i in range(count):
-            white = rng.uniform(-1, 1)
-            smooth = smooth * 0.78 + white * 0.22
-            envelope = (1 - i / count) ** 2 if kind == "impact" else 1
-            signal = (white - smooth) * 0.55 if kind == "tyres" else smooth
-            value = int(signal * 5200 * envelope)
-            samples.extend([value] * channels)
-        if kind != "impact":
-            # Match the last few milliseconds to the start, without adding silence.
-            fade = min(count // 4, round(rate * 0.025))
-            for i in range(fade):
-                mix = i / max(1, fade - 1)
-                for c in range(channels):
-                    j = (count - fade + i) * channels + c
-                    first = c
-                    samples[j] = round(samples[j] * (1 - mix) + samples[first] * mix)
-        return pygame.mixer.Sound(buffer=samples)
+    def pcm(self, samples):
+        if not self.stereo:
+            return samples
+        result = array("h", [0]) * (2 * len(samples))
+        result[::2] = result[1::2] = samples
+        return result
 
     def set_volume(self, volume):
         self.volume = volume / 100
 
+    def configure(self, settings):
+        self.set_volume(settings.volume)
+        self.engine = settings.engine / 100
+        self.effects = settings.effects / 100
+        self.music = settings.music / 100
+
     def select(self):
         if self.available:
-            self.click.set_volume(self.volume)
-            self.click.play()
+            self.channels[2].set_volume(self.volume * self.effects * 0.52)
+            self.channels[2].play(self.click)
 
-    def update_game(self, cars, active, rain=False, dt=1 / 60):
+    def menu(self, on):
         if not self.available:
             return
-        self.cooldown = max(0, self.cooldown - dt)
-        pitches = (42, 62, 85, 115, 150, 195)
-        for i in range(2):
-            car = cars[i] if i < len(cars) else None
-            if car and car.impact_event > 1.5:
-                if self.volume and self.cooldown == 0:
-                    self.channels[12].play(
-                        self.heavy_impact if car.impact_event >= 8 else self.impact
+        ch = self.channels[3]
+        if on and self.music and self.volume:
+            if not self.music_loop:
+
+                def note(i):
+                    t = i / self.rate
+                    hz = (55, 82, 73, 65)[int(t * 2) % 4]
+                    a = t % 0.5
+                    return int(
+                        (
+                            4800 * math.sin(a * math.tau * hz)
+                            + 1800 * math.sin(a * math.tau * hz * 3)
+                        )
+                        * math.sin(a * math.tau) ** 2
+                        * math.exp(-a * 5)
                     )
-                    self.channels[12].set_volume(
-                        self.volume * min(0.9, 0.25 + car.impact_event / 24)
-                    )
-                    self.cooldown = 0.25
-                car.impact_event = 0
-            bank = self.channels[i * 6 : i * 6 + 6]
-            if not active or not car or self.volume == 0:
-                for channel in bank:
-                    channel.stop()
-                self.boosting[i] = False
-                self.last_gears[i] = 0
-                continue
-            family = (
-                3 if car.vehicle.engine_layout == "v" else {3: 0, 4: 1, 6: 2}[car.vehicle.cylinders]
+
+                self.music_loop = pygame.mixer.Sound(
+                    buffer=self.pcm(array("h", (note(i) for i in range(self.rate * 2))))
+                )
+            if not ch.get_busy():
+                ch.play(self.music_loop, loops=-1)
+            ch.set_volume(self.volume * self.music)
+        else:
+            ch.stop()
+
+    def motor(self, i, car, values, volume):
+        n = len(values)
+        cyl = car.vehicle.cylinders
+        v6 = car.vehicle.engine_layout == "v"
+        phase = self.phase[i]
+        hz = self.pitch[i] or car.rpm * cyl / 120
+        ramp = (car.rpm * cyl / 120 - hz) / n
+        load = self.load[i]
+        attack = (car.throttle_load - load) / n
+        if self.gear[i] and self.gear[i] != car.gear:
+            self.shift = 0.65
+        self.gear[i] = car.gear
+        sin = math.sin
+        tone = 0.37 if cyl == 3 else 0.22 if cyl == 4 else 0.11 if v6 else 0.18
+        scale = volume * (0.56 if car.shift_time > 0 else 1.0) * (1.18 if car.boosting else 1.0)
+        for j in range(n):
+            hz += ramp
+            load += attack
+            phase += math.tau * hz / self.rate
+            crank = phase / cyl
+            pulse = phase + tone * sin(crank * 2) + 0.036 * sin(crank)
+            exhaust = (
+                sin(pulse)
+                + (0.32 + 0.26 * load) * sin(2 * pulse + 0.57)
+                + 0.23 * sin(3 * pulse + 0.85)
             )
-            if self.families[i] != family:
-                for channel in bank:
+            intake = sin(phase * 4 + 0.7) + 0.65 * sin(phase * (7 if v6 else 5) + 0.35)
+            values[j] += scale * (
+                (1450 + 2340 * load) * exhaust
+                + (155 + 800 * load) * intake
+                + (1150 - 400 * load) * sin(crank * 2)
+                + 650 * sin(crank)
+            )
+        self.phase[i] = phase % (math.tau * cyl)
+        self.pitch[i] = hz
+        self.load[i] = load
+
+    def update_game(self, cars, active, rain=False, dt=1 / 60, rivals=()):
+        if not self.available:
+            return
+        self.remainder += min(0.1, max(0, dt)) * self.rate
+        n = int(self.remainder + 1e-7)
+        self.remainder -= n
+        if n <= 0:
+            return
+        players = [c for c in cars if c]
+        impact = max((c.impact_event for c in players), default=0)
+        scrape = max((c.scrape_event for c in players), default=0)
+        for car in players:
+            car.impact_event = car.scrape_event = 0.0
+        if (
+            not active
+            and impact < 1.5
+            and not (any(car.damage.totaled for car in players) and self.crash > 0.002)
+        ):
+            if not self.idle:
+                for channel in self.channels[:2]:
                     channel.stop()
-                self.families[i] = family
-            frequency = max(pitches[0], min(pitches[-1], car.rpm / 60 * 2))
-            lower = max(n for n, pitch in enumerate(pitches) if pitch <= frequency)
-            upper = min(lower + 1, len(pitches) - 1)
-            fraction = (frequency - pitches[lower]) / max(1, pitches[upper] - pitches[lower])
-            speed = car.velocity.length()
-            target = 0.11 + 0.18 * car.throttle_load + min(0.04, speed / 5000)
-            self.voice_levels[i] += (target - self.voice_levels[i]) * (1 - math.exp(-dt / 0.08))
-            level = self.volume * self.voice_levels[i] / (1 + 0.35 * (len(cars) - 1))
-            for n, channel in enumerate(bank):
-                weight = (1 - fraction if n == lower else 0) + (fraction if n == upper else 0)
-                if weight > 0:
-                    if not channel.get_busy():
-                        channel.play(self.engines[family][n], loops=-1)
-                    channel.set_volume(level * weight)
+            self.idle = True
+            self.crash = self.shift = self.tyre_level = self.scrape_level = 0.0
+            if self.capture:
+                self.capture(bytes(n * 2))
+            return
+        self.idle = False
+        if not self.volume and not self.capture:
+            for channel in self.channels[:2]:
+                channel.stop()
+            return
+        # Never advance oscillator phase for blocks SDL cannot accept. Keep both
+        # buses on the same clock, with one bounded block in reserve.
+        if not self.capture:
+            if any(ch.get_queue() for ch in self.channels[:2]):
+                self.crash = max(self.crash, min(1.0, impact / 14))
+                self.scrape_level = max(self.scrape_level, min(1.0, scrape / 11))
+                return
+            n = max(n, round(self.rate * 0.031))
+        motors = [0.0] * n
+        if active:
+            for i, car in enumerate(cars):
+                if car:
+                    self.motor(i, car, motors, 1 / len(players))
+            if rivals and players:
+                source = min(
+                    rivals, key=lambda c: c.position.distance_squared_to(players[0].position)
+                )
+                distance = source.position.distance_to(players[0].position)
+                if distance < 240:
+                    self.motor(2, source, motors, 0.42 * (1 - distance / 240) ** 2)
+        slip = max((abs(c.slip_angle) for c in players), default=0.0)
+        speed = max((c.speed_kmh for c in players), default=0)
+        loose = any(c.surface != "asphalt" for c in players)
+        target = (
+            min(1.0, max(0.0, slip - 0.058) * 4.7)
+            * min(1.0, speed / 28)
+            * (0.22 if loose else 0.8 if rain else 1.0)
+        )
+        tyre = self.tyre_level
+        self.tyre_level += (target - tyre) * (
+            1 - math.exp(-dt / (0.062 if target > tyre else 0.24))
+        )
+        self.scrape_level += (min(1, scrape / 11) - self.scrape_level) * (1 - math.exp(-dt / 0.07))
+        self.crash = max(self.crash, min(1.0, impact / 14) if impact > 1.5 else 0.0)
+        wind = min(1.0, speed / 130)
+        sin = math.sin
+        engine = array("h")
+        fx = array("h")
+        decay = math.exp(-10 / self.rate)
+        for i in range(n):
+            self.time += 1 / self.rate
+            t = self.time
+            noise = self.random.random() * 2 - 1
+            self.low += 0.17 * (noise - self.low)
+            self.air += 0.035 * (noise - self.air)
+            level = tyre + (self.tyre_level - tyre) * i / n
+            self.whine += (
+                math.tau
+                * (568 + 278 * level + speed * 1.32 + 38 * sin(62 * t) + self.low * 28)
+                / self.rate
+            )
+            squeal = level * (
+                2550 * sin(self.whine)
+                + 1220 * sin(self.whine * 1.071 + 0.5 * sin(33 * t))
+                + 745 * sin(self.whine * 2.03)
+                + 370 * self.low
+            )
+            contact = self.low * (470 + 2300 * loose) * wind + 1450 * self.air * wind
+            if rain:
+                contact += noise * (150 + 540 * wind)
+            contact += self.scrape_level * (2600 * noise + 1450 * sin(4215 * t + sin(224 * t)))
+            hit = self.crash * (7100 * sin(355 * t + 10 * self.crash) + 6200 * noise * self.crash)
+            hit += 3200 * self.shift * (sin(485 * t) + 0.32 * noise)
+            self.crash *= decay
+            self.shift *= decay * decay
+            engine.append(int(max(-16000, min(16000, motors[i])) * self.volume * self.engine))
+            fx.append(
+                int(
+                    16300 * math.tanh((hit + contact + squeal) / 16300) * self.volume * self.effects
+                )
+            )
+        if self.capture:
+            self.capture(array("h", (a + b for a, b in zip(engine, fx, strict=True))).tobytes())
+        for channel, bank in zip(self.channels[:2], (engine, fx), strict=True):
+            if self.capture:
+                continue
+            if not channel.get_queue():
+                chunk = pygame.mixer.Sound(buffer=self.pcm(bank))
+                if not channel.get_busy():
+                    channel.play(chunk)
                 else:
-                    channel.stop()
-            if car.boosting and not self.boosting[i]:
-                self.channels[15].play(self.boost)
-                self.channels[15].set_volume(self.volume * 0.3)
-            self.boosting[i] = car.boosting
-            if self.last_gears[i] and self.last_gears[i] != car.gear:
-                self.channels[19].play(self.shift)
-                self.channels[19].set_volume(self.volume * 0.075)
-            self.last_gears[i] = car.gear
-        tyre, ambience, surface = (self.channels[13], self.channels[14], self.channels[16])
-        slip = max((abs(c.slip_angle) for c in cars if c), default=0) if active else 0
-        target = min(1, max(0, (slip - 0.07) * 4))
-        self.tyre_level += (target - self.tyre_level) * (1 - math.exp(-dt / 0.12))
-        grass = active and any(c and c.surface == "grass" for c in cars)
-        for channel, enabled, sound, volume in (
-            (tyre, active and self.tyre_level > 0.005, self.tyres, self.tyre_level * 0.22),
-            (ambience, active and rain, self.rain, 0.12),
-            (surface, grass, self.rain, 0.20),
-        ):
-            if enabled and self.volume:
-                if not channel.get_busy():
-                    channel.play(sound, loops=-1)
-                channel.set_volume(self.volume * volume)
-            else:
-                channel.stop()
-        scrape = max((c.scrape_event for c in cars if c), default=0)
-        for car in cars:
-            if car:
-                car.scrape_event = 0
-        self.scrape_level += (min(1, scrape / 15) - self.scrape_level) * (1 - math.exp(-dt / 0.09))
-        speed = max((c.velocity.length() for c in cars if c), default=0)
-        for channel, sound, level in (
-            (self.channels[17], self.scrape, self.scrape_level * 0.25),
-            (self.channels[18], self.wind, min(0.10, speed / 4000)),
-        ):
-            if active and self.volume and level > 0.005:
-                if not channel.get_busy():
-                    channel.play(sound, loops=-1)
-                channel.set_volume(self.volume * level)
-            else:
-                channel.stop()
-        if not active:
-            self.channels[15].stop()
-            self.channels[19].stop()
-            self.channels[12].stop()
+                    channel.queue(chunk)
 
     def update_engine(self, speed, active):
-        # Kept for callers that only need to silence audio.
         if not active:
             self.update_game([], False)

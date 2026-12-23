@@ -1,0 +1,17 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "pygame": "2.5.3",
+  "checks": [
+    "bundled resources",
+    "garage and settings persistence",
+    "Track Studio navigation",
+    "real time trial demo and results",
+    "local race and pause"
+  ],
+  "passed": true,
+  "video_driver": "offscreen",
+  "initial_renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "small_renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "demo_lap_seconds": 68.742
+}

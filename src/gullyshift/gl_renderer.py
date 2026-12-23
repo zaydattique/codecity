@@ -9,136 +9,21 @@ import moderngl
 import pygame
 from pygame import Vector2
 
-from gullyshift.city_scene import THEMES, make_scene, place, sign_sprite, waterside_strips
+from gullyshift import meshpack
+from gullyshift.avenue import Planting, streetscape
+from gullyshift.city_scene import (
+    SIGN_LABELS,
+    THEMES,
+    make_scene,
+    place,
+    road_signs,
+    waterside_strips,
+)
+from gullyshift.materials import FRAGMENT, RESOLVE, VERTEX
+from gullyshift.resources import resource_root
 from gullyshift.studio_art import image_sprite, scenery_faces
 from gullyshift.track import visual_path
 from gullyshift.vehicle_geometry import DIMENSIONS, body
-
-VERTEX = """
-#version 330
-in vec3 p;
-in vec3 n;
-in vec3 color;
-in vec2 uv;
-in float kind;
-uniform vec3 eye, origin;
-uniform vec2 heading, lens;
-uniform float yaw, roll, pitch, spin, shadow_pass;
-uniform vec4 damage;
-out vec3 local;
-out vec3 world, normal, tint;
-out vec2 tex;
-out float material;
-vec3 rotate(vec3 v) {
-    float c=cos(spin), s=sin(spin);
-    v.xz=mat2(c,-s,s,c)*v.xz;
-    c=cos(roll); s=sin(roll);
-    v.yz=mat2(c,s,-s,c)*v.yz;
-    c=cos(yaw); s=sin(yaw);
-    v.xy=mat2(c,s,-s,c)*v.xy;
-    return v;
-}
-void main() {
-    local=p;
-    vec3 damaged=p;
-    damaged.x*=1.-max(damage.x*smoothstep(5.,25.,p.x),
-                       damage.y*smoothstep(5.,25.,-p.x))*.16;
-    damaged.y*=1.-max(damage.z*smoothstep(4.,10.,-p.y),
-                       damage.w*smoothstep(4.,10.,p.y))*.16;
-    world=origin+rotate(damaged);
-    if(shadow_pass>.5) world=vec3(world.xy+vec2(.52,.72)*world.z,.57);
-    normal=normalize(rotate(n)); tint=color; tex=uv; material=kind;
-    vec3 r=world-eye;
-    float z=dot(r.xy,heading);
-    float depth=z*cos(pitch)-r.z*sin(pitch);
-    float up=z*sin(pitch)+r.z*cos(pitch);
-    float x=dot(r.xy,vec2(-heading.y,heading.x));
-    gl_Position=vec4(x*lens.x,up*lens.y,1.004*depth-4.008,depth);
-}
-"""
-
-FRAGMENT = """
-#version 330
-uniform vec3 eye, sky, sun, player;
-uniform vec2 beam;
-uniform float night, wet, brake, shadow_pass;
-uniform vec4 damage;
-in vec3 local;
-uniform sampler2D grain, atlas;
-in vec3 world, normal, tint;
-in vec2 tex;
-in float material;
-out vec4 frag;
-void main() {
-    vec3 N=normalize(normal);
-    vec3 V=normalize(eye-world);
-    if(dot(N,V)<0.) N=-N;
-    vec3 L=normalize(sun);
-    vec3 H=normalize(L+V);
-    float diffuse=max(dot(N,L),0.);
-    float dirt=texture(grain,world.xy/38.+world.z/55.).r;
-    vec3 base=tint;
-    if(material>5.5) {
-        vec4 sample_color=texture(atlas,tex);
-        if(sample_color.a<.46) discard;
-        base=sample_color.rgb;
-    }
-    float ambient=mix(.56,.32,night);
-    vec3 col=base*(ambient+diffuse*mix(.43,.16,night));
-    if(material<.5) {
-        col*=.90+.18*dirt;
-        if(abs(N.z)<.3 && world.z>8.) {
-            vec2 facade=vec2(abs(N.x)>.6?world.y:world.x,world.z);
-            vec2 cell=fract(facade/vec2(9.,11.));
-            float window=step(.19,cell.x)*step(cell.x,.73)*step(.22,cell.y)*step(cell.y,.76);
-            if(base.r>.26 && base.g>.23 && abs(base.r-base.g)<.22)
-                col=mix(col,mix(vec3(.11,.17,.19),vec3(.61,.49,.25),night*.48),window*.58);
-        }
-    }
-    if(material>.5 && material<1.5) {
-        col*=mix(.89+.23*dirt,.50+.22*dirt,wet);
-        float gloss=pow(max(dot(N,H),0.),mix(18.,8.,wet));
-        float reflection=pow(1.-abs(dot(N,V)),3.);
-        col=mix(col,sky*.85,reflection*wet*.48);
-        float streak=texture(grain,world.xy/vec2(22.,130.)).r;
-        col+=vec3(1.,.82,.59)*gloss*(.08+.7*wet)*streak*(1.-night*.8);
-        vec2 rel=world.xy-player.xy;
-        float d=dot(rel,beam);
-        float s=abs(dot(rel,vec2(-beam.y,beam.x)));
-        float headlight=(1.-smoothstep(0.,30.+max(d,0.)*.27,s))*
-                        smoothstep(0.,12.,d)*(1.-smoothstep(25.,205.,d));
-        col+=headlight*night*vec3(.31,.27,.19);
-        float rear=(1.-smoothstep(0.,16.,s))*
-                   smoothstep(-80.,-4.,d)*(1.-smoothstep(-6.,0.,d));
-        col+=wet*rear*vec3(.17,.015,.009);
-    }
-    if(material>1.5 && material<2.5) {
-        float spec=pow(max(dot(N,H),0.),34.);
-        float rim=pow(1.-abs(dot(N,V)),3.);
-        vec3 reflected=reflect(-V,N);
-        float sky_band=smoothstep(-.12,.40,reflected.z);
-        col=mix(col,sky*(.52+sky_band*.48),.16+rim*.32);
-        col+=vec3(.91,.86,.73)*spec*.50;
-    }
-    if(material>2.5 && material<3.5) {
-        float rim=.25+pow(1.-abs(dot(N,V)),2.);
-        col=mix(col,sky*.8,rim*.75)+pow(max(dot(N,H),0.),40.)*.29;
-    }
-    if(material>3.5 && material<4.5) {
-        col=base*(.8+night*.8);
-        if(brake>.5 && local.x< -8.) col+=vec3(.6,.04,.02);
-    }
-    float hit=max(max(damage.x*smoothstep(2.,20.,local.x),
-                      damage.y*smoothstep(2.,20.,-local.x)),
-                  max(damage.z*smoothstep(3.,9.,-local.y),
-                      damage.w*smoothstep(3.,9.,local.y)));
-    col=mix(col,vec3(.09,.10,.10),hit*smoothstep(.27,.65,dirt)*.9);
-    if(material>4.5 && material<5.5) col=base;
-    float fog=smoothstep(240.,mix(1800.,850.,wet),distance(eye,world))*.88;
-    if(shadow_pass>.5) col=vec3(.095,.105,.105);
-    frag=vec4(mix(clamp(col,0.,1.),sky,fog),1.);
-}
-"""
 
 OVERLAY_VERTEX = """
 #version 330
@@ -170,11 +55,11 @@ void main(){
     vec3 upper=mix(vec3(.26,.48,.69),vec3(.025,.045,.095),night);
     upper=mix(upper,vec3(.26,.34,.40),wet*.7);
     vec3 sky=mix(horizon,upper,smoothstep(.28,1.,uv.y));
-    vec2 p=vec2(uv.x*6.+angle*1.2,uv.y*6.);
+    float az=angle+atan((uv.x-.5)*1.55);vec2 p=vec2(cos(az)*5.+sin(az)*3.,uv.y*6.);
     float cloud=noise(p)*.52+noise(p*2.2)*.30+noise(p*5.)*.18;
     sky=mix(sky,mix(vec3(.84,.83,.77),vec3(.12,.16,.23),night),
             smoothstep(.52,.82,cloud)*smoothstep(.3,.8,uv.y)*.66);
-    float sun=length(vec2((uv.x-.78)*1.75,uv.y-.80));
+    float sun=length(vec2(2.*sin((az+2.181)*.5),uv.y-.90));
     sky+=vec3(.27,.19,.09)*(1.-smoothstep(.025,.25,sun))*(1.-night)*(1.-wet);
     color=vec4(sky,1.);
 }
@@ -214,6 +99,32 @@ class Mesh:
         e, f, g, j = [(p[0], p[1], p[2] + h) for p in (a, b, c, d)]
         for pts in ((a, b, f, e), (b, c, g, f), (c, d, j, g), (d, a, e, j), (e, f, g, j)):
             self.face(pts, color, material)
+
+    def weld(self):
+        """Split at material, UV seams and creases. Smooth adjacent panel normals."""
+        dst = Mesh()
+        groups = {}
+        lookup = []
+        normals = []
+        for i in range(0, len(self.vertices), 12):
+            v = self.vertices[i : i + 12]
+            normal = pygame.Vector3(v[3:6])
+            key = (*v[:3], *v[6:])
+            options = groups.setdefault(key, [])
+            for index, ref in options:
+                if ref.dot(normal) > 0.65:
+                    normals[index] += normal
+                    break
+            else:
+                index = len(normals)
+                dst.vertices.extend(v)
+                normals.append(normal.copy())
+                options.append((index, normal))
+            lookup.append(index)
+        for i, n in enumerate(normals):
+            dst.vertices[i * 12 + 3 : i * 12 + 6] = array("f", n.normalize())
+        dst.indices.extend(lookup[i] for i in self.indices)
+        return dst
 
     def upload(self, ctx, program):
         return Uploaded(ctx, program, self)
@@ -288,20 +199,28 @@ class WorldMesh:
     box = Mesh.box
 
     def upload(self, ctx, program):
-        return WorldBatch({key: mesh.upload(ctx, program) for key, mesh in self.cells.items()})
+        batch = WorldBatch({key: mesh.upload(ctx, program) for key, mesh in self.cells.items()})
+        batch.plants = Planting(ctx, program, *self.plants) if hasattr(self, "plants") else None
+        return batch
 
 
 class WorldBatch:
     def __init__(self, cells):
         self.cells = cells
+        if None in cells:
+            cells[None] = cells.pop(None)
 
     def release(self):
+        if self.plants:
+            self.plants.release()
         for mesh in self.cells.values():
             mesh.release()
 
-    def draw(self, eye, forward, quality):
+    def draw(self, eye, forward, quality, shadow=False):
         eye = Vector2(eye)
         forward = Vector2(forward)
+        # The large ground cell is completely occluded under the street.
+        # Submit it last to preserve early depth rejection on opaque fragments.
         for key, mesh in self.cells.items():
             if key is not None:
                 rel = Vector2((key[0] + 0.5) * 320, (key[1] + 0.5) * 320) - eye
@@ -309,11 +228,15 @@ class WorldBatch:
                 depth = rel.dot(forward)
                 lateral = abs(rel.cross(forward))
                 radius = 385
-                if depth < -radius or depth > (1350 if quality == 0 else 2100) + radius:
+                if shadow and rel.length_squared() > (590 + radius) ** 2:
+                    continue
+                if depth < -radius or depth > (850, 1810, 1350)[quality] + radius:
                     continue
                 if lateral > max(0, depth) * 1.65 + radius:
                     continue
             mesh.draw()
+        if self.plants:
+            self.plants.draw(eye, forward, quality, shadow)
 
 
 def wheel_mesh(style, wheels):
@@ -370,7 +293,9 @@ def wheel_mesh(style, wheels):
 
 
 def vehicle_body(appearance):
-    return body(Mesh(), appearance)
+    if appearance.decal:
+        return body(Mesh(), appearance).weld()
+    return meshpack.load(Mesh(), appearance)
 
 
 def crown(mesh, center, z, radius, height, color):
@@ -413,7 +338,7 @@ def world_mesh(street, atlas):
         -1.2,
     )
     for color, coords in waterside_strips(scene_track) if themed_custom else street.water_strips:
-        mesh.plane(coords, color, -0.5, 1)
+        mesh.plane(coords, color, -0.5, 9)
     path = visual_path(track.path)
     sides = []
     for i, _p in enumerate(path):
@@ -424,13 +349,31 @@ def world_mesh(street, atlas):
     def strip(a, b, s, t, lo, hi, z, color, mat=0):
         mesh.plane((a + s * lo, b + t * lo, b + t * hi, a + s * hi), color, z, mat)
 
+    distance = 0
     for i, a in enumerate(path):
         j = (i + 1) % len(path)
         b = path[j]
         s = sides[i]
         t = sides[j]
         strip(a, b, s, t, -half - 19, half + 19, 0, (141, 134, 113))
-        strip(a, b, s, t, -half, half, 0.32, (76, 79, 80), 1)
+        end = distance + a.distance_to(b)
+        mesh.face(
+            [
+                (*(a - s * half), 0.32),
+                (*(b - t * half), 0.32),
+                (*(b + t * half), 0.32),
+                (*(a + s * half), 0.32),
+            ],
+            (92, 95, 97),
+            1,
+            [
+                (distance / 44, -half / 44),
+                (end / 44, -half / 44),
+                (end / 44, half / 44),
+                (distance / 44, half / 44),
+            ],
+        )
+        distance = end
         for side in (-1, 1):
             lo, hi = sorted((side * (half + 1), side * (half + 5)))
             strip(a, b, s, t, lo, hi, 0.8, (154, 150, 132))
@@ -444,6 +387,12 @@ def world_mesh(street, atlas):
         q = p + f * 22
         strip(p, q, s, s, -1, 1, 0.46, (214, 185, 92))
         for sign in (-1, 1):
+            if half > 54:
+                line = half * 0.49 * sign
+                end, t = track.sample(dist + 18)
+                strip(
+                    p, end, s, Vector2(-t.y, t.x), line - 0.75, line + 0.75, 0.49, (208, 204, 184)
+                )
             lo, hi = sorted((sign * (half + 1), sign * (half + 5)))
             strip(p, q, s, s, lo, hi, 1.0, (205, 200, 182) if dist % 84 else (61, 65, 64))
     for dist in range(10, int(track.length), 17):
@@ -453,42 +402,11 @@ def world_mesh(street, atlas):
         q = p + f * rng.uniform(2, 13) + s * rng.uniform(-4, 4)
         mesh.plane([p - s * 0.22, q - s * 0.23, q + s * 0.22, p + s * 0.25], (40, 43, 45), 0.48)
     for prop in (*props, *street.furniture, *street.terrain):
-        if prop.kind == "broadleaf":
-            c = prop.center
-            h = prop.height
-            mesh.box(c.x - 1.6, c.y - 1.6, 0, 3.2, 3.2, h * 0.62, (91, 72, 51))
-            for dx, dy, dz, r in (
-                (0, 0, 0.72, 0.31),
-                (-0.2, 0.05, 0.60, 0.24),
-                (0.17, -0.10, 0.66, 0.23),
-                (0.02, 0.18, 0.77, 0.20),
-            ):
-                crown(
-                    mesh,
-                    c + Vector2(dx, dy) * h,
-                    dz * h,
-                    r * h,
-                    r * h * 0.72,
-                    (68 + rng.randrange(12), 95 + rng.randrange(17), 53 + rng.randrange(12)),
-                )
-        else:
+        if prop.kind not in ("broadleaf", "pine", "palm"):
             for color, pts in prop.faces:
                 mesh.face([(*p, z) for p, z in pts], color)
-        if prop.kind in ("broadleaf", "pine", "palm"):
-            c = prop.center
-            # Soft-edged ground contact approximated with layered projected shadows.
-            mesh.plane(
-                [
-                    c
-                    + Vector2(
-                        math.cos(i * math.tau / 12) * 18 + 5, math.sin(i * math.tau / 12) * 12 + 8
-                    )
-                    for i in range(12)
-                ],
-                (54, 65, 50),
-                0.04,
-                5,
-            )
+    if theme:
+        streetscape(mesh, atlas, track, theme, Mesh)
     for x, y, w, h, height, style in street.buildings:
         color = ((147, 125, 98), (125, 140, 132), (154, 119, 91))[style]
         mesh.box(x, y, 0, w, h, height, color)
@@ -530,14 +448,21 @@ def world_mesh(street, atlas):
             for z in range(10, int(h) - 6, 12):
                 mesh.box(p.x + 2, p.y - 0.2, z, w - 4, 0.4, 4, (73, 92, 94), 3)
                 mesh.box(p.x + 2, p.y + d, z, w - 4, 0.4, 4, (73, 92, 94), 3)
-    for sign in street.signs:
-        p = sign.center
+    labels = [label for group in SIGN_LABELS.values() for label in group]
+    signs = road_signs(scene_track) if themed_custom else street.signs
+    board = pygame.image.load(str(resource_root() / "assets/directions.png")) if signs else None
+    for sign in signs:
+        p = sign.center.copy()
         tangent = sign.direction
         side = Vector2(-tangent.y, tangent.x)
-        mesh.box(p.x - 1, p.y - 1, 0, 2, 2, 33, (71, 77, 77))
-        a, b = p - side * 17, p + side * 17
-        uv = atlas.add(sign_sprite(sign.label, 128, 48))
-        mesh.face([(*a, 22), (*b, 22), (*b, 34), (*a, 34)], (255, 255, 255), 6, uv)
+        p += side * 16
+        mesh.box(p.x - 1, p.y - 1, 0, 2, 2, 59, (84, 89, 87))
+        mount = p + side * 27
+        mesh.face([(*p, 57), (*mount, 57), (*mount, 59), (*p, 59)], (85, 94, 92))
+        p = mount - tangent
+        a, b = p - side * 24, p + side * 24
+        uv = atlas.add(board.subsurface((0, labels.index(sign.label) * 128, 256, 128)))
+        mesh.face([(*a, 45), (*b, 45), (*b, 69), (*a, 69)], (255, 255, 255), 6, uv)
     for item in track.scenery or ():
         if item["kind"] == "image":
             p = Vector2(item["x"], item["y"])
@@ -599,6 +524,9 @@ class Renderer:
             vertex_shader=OVERLAY_VERTEX, fragment_shader=OVERLAY_FRAGMENT
         )
         self.quad = self.ctx.buffer(array("f", (-1, -1, 1, -1, -1, 1, 1, 1)).tobytes())
+        self.post = self.ctx.program(vertex_shader=OVERLAY_VERTEX, fragment_shader=RESOLVE)
+        self.post_quad = self.ctx.simple_vertex_array(self.post, self.quad, "p")
+        self.target = None
         self.overlay = self.ctx.simple_vertex_array(self.overlay_program, self.quad, "p")
         self.sky_program = self.ctx.program(
             vertex_shader=OVERLAY_VERTEX, fragment_shader=SKY_FRAGMENT
@@ -606,33 +534,35 @@ class Renderer:
         self.sky_quad = self.ctx.simple_vertex_array(self.sky_program, self.quad, "p")
         self.ui = self.ctx.texture((1280, 720), 4)
         self.ui.filter = (moderngl.LINEAR, moderngl.LINEAR)
-        rng = random.Random(831)
         self.grain = self.ctx.texture(
-            (128, 128), 1, bytes(rng.randrange(25, 230) for _ in range(16384))
+            (256, 256), 4, (resource_root() / "assets/aggregate.rgba").read_bytes()
         )
         self.grain.build_mipmaps()
-        self.grain.use(0)
+        self.grain.anisotropy = min(4.0, self.ctx.max_anisotropy)
         self.program["grain"] = 0
         self.program["atlas"] = 1
+        self.program["depths"] = 2
+        self.program["reflection"] = 3
+        self.blank_depth = self.ctx.depth_texture((1, 1))
+        self.depth = self.ctx.depth_texture((1024, 1024))
+        self.depth.repeat_x = self.depth.repeat_y = False
+        self.depth.filter = (moderngl.LINEAR, moderngl.LINEAR)
+        self.light = self.ctx.framebuffer(depth_attachment=self.depth)
+        self.reflected = self.ctx.texture((640, 360), 4)
+        self.reflection_fb = self.ctx.framebuffer(
+            [self.reflected], self.ctx.depth_renderbuffer((640, 360))
+        )
+        self.reflected.repeat_x = self.reflected.repeat_y = False
+        self.reflected.filter = (moderngl.LINEAR, moderngl.LINEAR)
         self.program["damage"] = (0, 0, 0, 0)
         self.program["brake"] = 0.0
-        self.program["shadow_pass"] = 0.0
+
         self.scene = None
         self.street = None
         self.atlas = None
         self.cars = {}
+        self.reduced = {}
         self.wheels = {}
-        self.shadow = Mesh()
-        self.shadow.plane(
-            [
-                Vector2(math.cos(i * math.tau / 28) * 25, math.sin(i * math.tau / 28) * 12)
-                for i in range(28)
-            ],
-            (33, 36, 36),
-            0.55,
-            5,
-        )
-        self.shadow = self.shadow.upload(self.ctx, self.program)
         stage = Mesh()
         stage.plane(
             [Vector2(-105, -80), Vector2(105, -80), Vector2(105, 80), Vector2(-105, 80)],
@@ -645,6 +575,13 @@ class Renderer:
                 (74, 78, 79),
                 0.01,
             )
+        for sign in (-1, 1):
+            for i in range(-100, 101, 20):
+                stage.box(i, sign * 74, 0, 19, 1, 45, (38, 46, 52))
+                stage.box(i, sign * 73, 29, 17, 0.4, 0.75, (203, 216, 226), 4)
+                stage.box(sign * 95, i, 0, 1, 19, 45, (36, 41, 44))
+                stage.box(sign * 94, i, 29, 0.42, 18, 0.75, (203, 216, 226), 4)
+                stage.box(i, sign * 73, 0, 18, 0.5, 1, (215, 76, 36), 4)
         self.stage = stage.upload(self.ctx, self.program)
         self.viewport = (0, 0, 1280, 720)
         self.dynamic = Dynamic(self.ctx, self.program)
@@ -654,12 +591,38 @@ class Renderer:
         if self.scene:
             self.scene.release()
             self.atlas.release()
-        for mesh in (*self.cars.values(), *self.wheels.values()):
+        for mesh in (*self.cars.values(), *self.reduced.values(), *self.wheels.values()):
             mesh.release()
-        self.shadow.release()
         self.stage.release()
         self.dynamic.release()
+        for resource in (
+            self.post_quad,
+            self.post,
+            self.blank_depth,
+            self.light,
+            self.depth,
+            self.reflection_fb.depth_attachment,
+            self.reflection_fb,
+            self.reflected,
+            self.grain,
+            self.ui,
+            self.overlay,
+            self.overlay_program,
+            self.sky_quad,
+            self.sky_program,
+            self.quad,
+            self.program,
+        ):
+            resource.release()
+        self.free_target()
         self.ctx.release()
+
+    def free_target(self):
+        if self.target:
+            self.target.depth_attachment.release()
+            self.target.color_attachments[0].release()
+            self.target.release()
+            self.target = None
 
     def begin(self, viewport, height):
         self.viewport = (viewport.x, height - viewport.bottom, viewport.width, viewport.height)
@@ -679,6 +642,9 @@ class Renderer:
 
     def setup(self, rect, eye, heading, pitch, lens, night, wet, sky, player, beam, studio=False):
         viewport = self.region(rect)
+        if not studio:
+            viewport = (0, 0, *self.target.size)
+            self.target.use()
         self.ctx.viewport = viewport
         self.ctx.scissor = viewport
         self.ctx.clear(*sky)
@@ -701,14 +667,22 @@ class Renderer:
         p["sky"] = sky
         p["player"] = player
         p["beam"] = beam
+        p["passID"] = 0
+        p["mirrors"] = 0
+        p["shadows"] = 0
+        p["indoors"] = int(studio)
+        p["view"] = viewport
         self.grain.use(0)
+        self.depth.use(2)
+        self.reflected.use(3)
 
-    def draw_mesh(self, mesh, origin=(0, 0, 0), yaw=0, roll=0, spin=0):
+    def draw_mesh(self, mesh, origin=(0, 0, 0), yaw=0, roll=0, spin=0, dive=0):
         p = self.program
         p["origin"] = origin
         p["yaw"] = yaw
         p["roll"] = roll
         p["spin"] = spin
+        p["dive"] = dive
         mesh.draw()
 
     def cache_scene(self, street):
@@ -722,26 +696,44 @@ class Renderer:
         self.atlas = self.ctx.texture(
             atlas.surface.get_size(), 4, pygame.image.tobytes(atlas.surface, "RGBA", True)
         )
-        self.atlas.filter = (moderngl.LINEAR, moderngl.LINEAR)
+        self.atlas.build_mipmaps()
+        self.atlas.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+        self.poles = []
+        for dist in range(45, int(street.track.length), 155):
+            pos, f = street.track.sample(dist)
+            q = pos - Vector2(-f.y, f.x) * (street.track.width / 2 + 12)
+            if street.track.nearest(q)[2] >= street.track.width / 2 + 6:
+                self.poles.append(q)
         self.street = street
 
-    def car(self, car):
+    def car(self, car, distant=False):
         appearance = car.appearance
-        if appearance not in self.cars:
-            if len(self.cars) >= 48:
-                self.cars.pop(next(iter(self.cars))).release()
-            self.cars[appearance] = vehicle_body(appearance).upload(self.ctx, self.program)
+        cache = self.reduced if distant else self.cars
+        if appearance not in cache:
+            if len(cache) >= 24:
+                cache.pop(next(iter(cache))).release()
+            geom = vehicle_body(appearance)
+            if distant:
+                # Omit small trim, dash, head restraints and underbody at distance.
+                idx = geom.indices
+                geom.indices = array(
+                    "I",
+                    (
+                        j
+                        for start in range(0, len(idx), 3)
+                        if geom.vertices[idx[start] * 12 + 11] in (2, 4, 7)
+                        for j in idx[start : start + 3]
+                    ),
+                )
+            cache[appearance] = geom.upload(self.ctx, self.program)
         key = (appearance.body, appearance.wheels)
         style = DIMENSIONS[appearance.body]
         if key not in self.wheels:
             self.wheels[key] = wheel_mesh(style, appearance.wheels).upload(self.ctx, self.program)
         x, y = car.position
         heading = car.heading
-        self.program["shadow_pass"] = 1.0
-        self.draw_mesh(self.cars[appearance], (x, y, 0), heading)
-        self.program["shadow_pass"] = 0.0
-        roll = max(-0.13, min(0.13, car.yaw_rate * 0.10))
-        squat = max(-0.8, min(0.8, -car.longitudinal_accel * 0.075))
+        roll = max(-0.10, min(0.10, -car.lateral_accel * car.vehicle.height * 0.012))
+        dive = max(-0.052, min(0.052, -car.longitudinal_accel * 0.005))
         self.program["damage"] = (
             car.damage.front / 100,
             car.damage.rear / 100,
@@ -749,7 +741,10 @@ class Renderer:
             car.damage.right / 100,
         )
         self.program["brake"] = float(car.braking)
-        self.draw_mesh(self.cars[appearance], (x, y, squat), heading, roll)
+        self.ctx.enable(moderngl.BLEND)
+        self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
+        self.draw_mesh(cache[appearance], (x, y, 0.32), heading, roll, dive=dive)
+        self.ctx.disable(moderngl.BLEND)
         self.program["damage"] = (0, 0, 0, 0)
         self.program["brake"] = 0.0
 
@@ -760,23 +755,48 @@ class Renderer:
                 pos = car.position + f * axle + s * (sign * (style.width / 2 - style.tyre * 0.53))
                 steer = car.steer_angle if axle > 0 else 0
                 self.draw_mesh(
-                    self.wheels[key], (*pos, style.radius), heading + steer, 0, car.wheel_phase
+                    self.wheels[key],
+                    (*pos, style.radius + 0.32),
+                    heading + steer,
+                    0,
+                    car.wheel_phase,
                 )
         # Persistent damage masks and brake lamps are actual car-space geometry.
 
-    def drive(self, rect, camera, car, gate, vehicles, effects, settings, rear=False):
+    def drive(
+        self, rect, camera, car, gate, vehicles, effects, settings, rear=False, showcase=None
+    ):
         self.cache_scene(camera.street)
+        output = self.region(rect)
+        scale = (0.72, 1.0, 0.89)[settings.quality]
+        size = tuple(max(1, round(v * scale)) for v in output[2:])
+        if not self.target or size != self.target.size:
+            self.free_target()
+            image = self.ctx.texture(size, 4)
+            image.repeat_x = image.repeat_y = False
+            self.target = self.ctx.framebuffer([image], self.ctx.depth_renderbuffer(size))
         f = Vector2(math.cos(camera.heading), math.sin(camera.heading))
         if rear:
             eye = car.position + f * 32
             f = -f
             height = 24
         else:
-            distance, height = (56, 21) if camera.mode == 2 else (100, 38)
+            distance, height = (58, 17.7) if camera.mode == 2 else (100, 38)
             # Reduce chase reach when the proposed eye lies beyond a road edge.
-            eye = camera.position - f * distance + Vector2(-f.y, f.x) * 3.0
-            if camera.street.track.nearest(eye)[2] > camera.street.track.width * 0.65:
-                eye = car.position - f * min(distance, 45)
+            eye = car.position - f * (distance + camera.lag) + Vector2(-f.y, f.x) * camera.offset
+            for _ in range(5):
+                if camera.street.track.nearest(eye)[2] <= camera.street.track.width * 0.53:
+                    break
+                if eye.distance_to(car.position) < 49:
+                    height += 4
+                    break
+                eye = eye.lerp(car.position, 0.16)
+        if showcase is not None:
+            f = f.rotate_rad(showcase)
+            eye = car.position - f * 49
+            height = 14.0
+        elif effects and effects.shake and settings.quality:
+            height += min(1.25, effects.shake * 5.0) * math.sin(143 * effects.shake)
         night = settings.lighting
         wet = settings.rain
         city = camera.street.track.theme or camera.street.track.id
@@ -787,14 +807,14 @@ class Renderer:
             "murree_hill": (0.59, 0.66, 0.66),
         }.get(city, (0.67, 0.73, 0.70))
         sky = (0.095, 0.135, 0.19) if night else ((0.56, 0.63, 0.67) if wet else daylight)
-        lens = (1.26 - min(0.17, car.speed_kmh * 0.0008)) * (1.15, 1.0, 0.85)[camera.fov]
+        lens = (1.36 - camera.spread) * (1.15, 1.0, 0.85)[camera.fov]
         if rect[3] <= 360:
             lens *= 0.55
         self.setup(
             rect,
             (*eye, height),
             tuple(f),
-            0.10,
+            0.14 if showcase is not None else 0.125,
             lens,
             night,
             wet,
@@ -804,15 +824,66 @@ class Renderer:
         )
         self.atlas.use(1)
         p = self.program
-        p["origin"] = (0, 0, 0)
-        p["yaw"] = p["roll"] = p["spin"] = 0.0
-        self.scene.draw(eye, f, settings.quality)
-        for other in vehicles:
-            if other.position.distance_squared_to(car.position) < 850**2:
-                self.car(other)
-        if not rear:
-            self.car(car)
+        p["quality"] = settings.quality
+        nearest = sorted(self.poles, key=car.position.distance_squared_to)[:6] if night else []
+        p["poles"] = [tuple(v) for v in nearest] + [(1e4, 1e4)] * (6 - len(nearest))
+
+        def draw_world(pass_id):
+            p["passID"] = pass_id
+            p["origin"] = (0, 0, 0)
+            p["yaw"] = p["roll"] = p["spin"] = p["dive"] = 0.0
+            self.scene.draw(eye, f, settings.quality, pass_id == 1)
+            for other in vehicles:
+                if (
+                    other.position.distance_squared_to(car.position)
+                    < (540 if settings.quality == 0 else 850) ** 2
+                ):
+                    delta = other.position - eye
+                    if pass_id == 1 and delta.length_squared() > 490**2:
+                        continue
+                    if pass_id != 1 and (
+                        delta.dot(f) < -32
+                        or abs(delta.cross(f)) > max(0.0, delta.dot(f)) * 1.7 + 30
+                    ):
+                        continue
+                    self.car(
+                        other, delta.length_squared() > (260 if settings.quality == 0 else 445) ** 2
+                    )
+            if not rear:
+                self.car(car)
+
+        viewport = (0, 0, *size)
+        if settings.quality:
+            self.ctx.scissor = None
+            if not night:
+                self.blank_depth.use(2)
+                self.light.use()
+                self.ctx.clear(depth=1)
+                draw_world(1)
+                self.depth.use(2)
+                p["shadows"] = 1
+            if wet or (settings.quality == 1 and city in ("karachi_seafront", "canal_ring")):
+                self.grain.use(3)
+                self.reflection_fb.use()
+                factor = 1.0 if settings.quality == 1 and wet else 0.5
+                p["mirrorScale"] = factor
+                self.ctx.viewport = (0, 0, int(640 * factor), int(360 * factor))
+                self.ctx.clear(*sky)
+                draw_world(2)
+                self.reflected.use(3)
+                p["mirrors"] = 1
+            self.target.use()
+            self.ctx.viewport = viewport
+            self.ctx.scissor = viewport
+        draw_world(0)
         self.effects(effects, car, gate, wet, settings.quality)
+        self.ctx.screen.use()
+        self.ctx.disable(moderngl.DEPTH_TEST)
+        self.ctx.viewport = self.ctx.scissor = output
+        self.target.color_attachments[0].use(0)
+        self.post["image"] = 0
+        self.post["quality"] = settings.quality
+        self.post_quad.render(moderngl.TRIANGLE_STRIP)
 
     def effects(self, effects, car, gate, wet, quality):
         mesh = Mesh()
@@ -843,41 +914,55 @@ class Renderer:
                 p = puff.position
                 z = 2 + puff.age * 13
                 r = 2 + puff.age * 7
+                s = Vector2(-math.sin(car.heading), math.cos(car.heading)) * r
                 mesh.face(
-                    [
-                        (p.x - r, p.y, z),
-                        (p.x, p.y - r, z + r),
-                        (p.x + r, p.y, z),
-                        (p.x, p.y + r, z - r),
-                    ],
-                    (149, 151, 149),
+                    [(*(p - s), z - r), (*(p + s), z - r), (*(p + s), z + r), (*(p - s), z + r)],
+                    (161, 167, 168),
+                    13,
+                    ((-1, -1), (1, -1), (1, 1), (-1, 1)),
                 )
         if wet and car.speed_kmh > 15:
             f = Vector2(math.cos(car.heading), math.sin(car.heading))
             s = Vector2(-f.y, f.x)
-            for i in range(10 if quality == 0 else 16 if quality == 2 else 22):
-                age = (i / 22 + car.wheel_phase / math.tau) % 1
-                p = car.position - f * (15 + age * 45) + s * ((-1 if i % 2 else 1) * (8 + age * 8))
+            for i in range(18 if quality == 0 else 42 if quality == 2 else 84):
+                age = (i * 0.618 + car.wheel_phase / math.tau * 0.25) % 1
+                p = (
+                    car.position
+                    - f * (15 + age * 21)
+                    + s * ((-1 if i % 2 else 1) * (7 + age * 9 + math.sin(i * 43) * 2.3))
+                )
+                z = 1 + age * (3 + 2 * math.sin(i * 17))
+                r = 1.2 + age * 2.4
                 mesh.face(
-                    [(*p, 1 + age * 3), (*(p + s * 1.6), 2 + age * 4), (*(p - f * 4), 1)],
-                    (170, 188, 194),
-                    4,
+                    [
+                        (*(p - s * r), z - r),
+                        (*(p + s * r), z - r),
+                        (*(p + s * r), z + r),
+                        (*(p - s * r), z + r),
+                    ],
+                    (176, 189, 195),
+                    13,
+                    ((-1, -1), (1, -1), (1, 1), (-1, 1)),
                 )
         if mesh.indices:
             p = self.program
             p["origin"] = (0, 0, 0)
             p["yaw"] = p["roll"] = p["spin"] = 0.0
+            self.ctx.enable(moderngl.BLEND)
+            self.ctx.fbo.depth_mask = False
             self.dynamic.draw(mesh)
+            self.ctx.fbo.depth_mask = True
+            self.ctx.disable(moderngl.BLEND)
 
     def garage(self, rect, car, angle):
         f = Vector2(math.cos(angle), math.sin(angle))
         eye = -f * 68
         self.setup(
             rect,
-            (*eye, 25),
+            (*eye, 20),
             tuple(f),
-            0.26,
-            1.3,
+            0.19,
+            1.54,
             0,
             0,
             (0.13, 0.16, 0.16),
@@ -885,7 +970,9 @@ class Renderer:
             tuple(f),
             studio=True,
         )
+        self.program["beam"] = (1.0, 0.0)
         self.draw_mesh(self.stage)
+
         self.car(car)
 
     def present(self, canvas):
