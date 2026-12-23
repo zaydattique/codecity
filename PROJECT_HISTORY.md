@@ -312,3 +312,24 @@ The 12 circuit configurations ranged from 84.15 to 196.11 FPS. The 16 local conf
 ## 23 December 2026 · Post-PR 25 road test
 
 Started from e080952. Integrated six authored section drawings, offline indexed packs, asphalt normal maps, instanced vegetation, filtered daylight shadows and planar reflections. Revised chase damping, suspension, grip recovery, vehicle audio and the driving HUD. Captured a full time trial and separate city and Studio drives with synchronised PCM and input traces. The isolated career earned 1,400 CR and retained 500 CR after buying the KE70. Automated Studio creation, export, import and driving passed. Linux regression passed 165 tests, Ruff and offline wheel checks. The Windows wheel set still needs physical verification. The CPU GL result missed the frame-time goal and the art review remains open. See [captures and measured limitations](docs/ROAD_TEST.md).
+
+## 2026-12-23: High-only release 0.9.0 candidate
+
+- Re-fetched remote main at 380b4b9 (PR #26). Removed automatic SDL fallback,
+  draw-exception fallback and the player-facing Low/Medium choices. Added hardware
+  OpenGL core-context validation and graphics diagnostics.
+- Kept PR #26 art and data bytes, decoupled paint/decal from packed-body geometry,
+  cached scenes/targets and avoided unused SDL street surfaces.
+- Versioned package manifest and clean revision stamp, isolated offline installer,
+  separate package integrity and hardware graphics gates.
+- Physical Windows hardware and user acceptance remain pending. No hardware
+  performance claims follow from the isolated Linux checks. See
+  docs/HIGH_ONLY_RELEASE.md for the build and check protocol.
+
+## 2026-12-23 · 0.10.0 candidate from PR #26
+
+Recovered the prior High-only changes and compared them with the actual 0.9.1 wheel. Preserved its Windows GLSL reserved-word fix. The earlier main branch permitted a renderer switch on startup or draw failure. The recovered wheel already disabled those switches. The owner's screenshot shows shader compilation failure. No adapter log establishes which renderer ran during an earlier low-detail session.
+
+Rebaked original coachwork with curved sections, bonnet seams, deeper valances, recessed lamp trim and reversing lights. Added individual wheel travel, body response, interpolated render poses, gravel drag and speed-dependent steering. Updated the firing pulse, slip, debris and stereo rival synthesis. Moved old SDL artwork outside the distribution. Added clipped reflection batches, instanced lamps, cached skid buffers, shader-driven wheel spray, direct canvas upload and separate timing channels.
+
+The main suite passed 182 tests with the opt-in GL lab run separately. Generated 96 wet/dry vehicle traces. Four isolated time trials earned 1,400 CR, bought the KE70 and reloaded 500 CR. A Studio route was edited, exported, imported and driven as a test and saved trial without a wallet change. Linux offscreen evidence and numbered limitations are recorded in docs/ROAD_TEST.md. No Windows performance, physical audio or presentation sign-off.

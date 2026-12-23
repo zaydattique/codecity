@@ -17,7 +17,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=Path("docs/physics/phase7-driving.mp4"))
     args = parser.parse_args()
-    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+
     os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
     import pygame
@@ -58,7 +58,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="gullyshift-record-") as directory:
         pygame.display.init()
         pygame.font.init()
-        game = Game(Settings(resolution=1, quality=0, volume=0), Path(directory) / "settings.json")
+        game = Game(Settings(resolution=1, volume=0), Path(directory) / "settings.json")
         game.event_mode = 2
         game.event_track = next(
             i for i, track in enumerate(game.tracks) if track.id == "ring_express"
@@ -98,8 +98,8 @@ def main():
                     game.update(1 / 30, control)
                     if game.screen != "drive":
                         raise RuntimeError(f"{speed} km/h segment ended early")
-                    game.draw()
-                    encoder.stdin.write(pygame.image.tobytes(game.window, "RGB"))
+                    game.draw(capture=True)
+                    encoder.stdin.write(pygame.image.tobytes(game.capture_surface(), "RGB"))
                     speeds.append(game.car.speed_kmh)
                     slides += int(game.car.sliding)
                     released_slides += int(15 <= frame < 45 and game.car.sliding)

@@ -7,11 +7,13 @@ from pathlib import Path
 
 from gullyshift.design import RESOLUTIONS
 
+HIGH = 1
+
 
 @dataclass
 class Settings:
     resolution: int = 0
-    quality: int = 1
+    quality: int = HIGH
     volume: int = 65
     lighting: int = 0
     rain: bool = False
@@ -24,7 +26,7 @@ class Settings:
     def validate(self) -> None:
         if type(self.resolution) is not int or not 0 <= self.resolution < len(RESOLUTIONS):
             raise ValueError("Invalid resolution")
-        if type(self.quality) is not int or self.quality not in (0, 1, 2):
+        if type(self.quality) is not int or self.quality != HIGH:
             raise ValueError("Invalid graphics quality")
         if type(self.lighting) is not int or self.lighting not in (0, 1):
             raise ValueError("Invalid lighting")
@@ -66,6 +68,8 @@ def load_settings(path: Path) -> Settings:
             set(asdict(Settings())),
         ):
             raise ValueError("Invalid settings fields")
+        if type(obj["quality"]) is int and obj["quality"] in (0, 1, 2):
+            obj["quality"] = HIGH
         settings = Settings(**obj)
         settings.validate()
         return settings

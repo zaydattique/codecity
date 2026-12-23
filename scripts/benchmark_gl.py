@@ -1,4 +1,4 @@
-"""Compare a textured ModernGL scene prototype with the playable software chase.
+"""Compare a textured ModernGL scene prototype with the archived software chase.
 
 Install requirements-gl-probe.txt separately. EGL is useful on Linux without a display.
 This prototype measures framebuffer readback and Pygame presentation, not just GPU submission.
@@ -15,11 +15,11 @@ import time
 from pathlib import Path
 
 import pygame
+from legacy.car_mesh import body_mesh
+from legacy.render import Camera, Street
 from pygame import Vector2
 
-from gullyshift.car_mesh import body_mesh
 from gullyshift.physics import Car
-from gullyshift.render import Camera, Street
 from gullyshift.track import load_track
 
 VERTEX = """

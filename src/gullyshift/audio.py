@@ -23,12 +23,15 @@ class Audio:
         self.tyre_level = self.scrape_level = self.shift = self.crash = 0.0
         self.whine = self.time = self.air = self.low = self.remainder = 0.0
         self.random = random.Random(7601)
+        self.resonance = [0.0] * 3
+        self.debris = 0.0
+        self.pan = 0.0
         self.capture = None
         self.music_loop = None
         self.idle = True
         try:
             if not pygame.mixer.get_init():
-                pygame.mixer.init(frequency=self.rate, size=-16, channels=1, buffer=256)
+                pygame.mixer.init(frequency=self.rate, size=-16, channels=2, buffer=256)
             self.rate, bits, count = pygame.mixer.get_init()
             if bits != -16 or count not in (1, 2):
                 return
@@ -120,6 +123,9 @@ class Audio:
         sin = math.sin
         tone = 0.37 if cyl == 3 else 0.22 if cyl == 4 else 0.11 if v6 else 0.18
         scale = volume * (0.56 if car.shift_time > 0 else 1.0) * (1.18 if car.boosting else 1.0)
+        resonance = self.resonance[i]
+        cutoff = (0.14 if cyl == 3 else 0.19 if cyl == 4 else 0.23) + 0.11 * car.throttle_load
+        limiter = 1 - 0.56 * max(0, min(1, (car.rpm - 6560) / 220))
         for j in range(n):
             hz += ramp
             load += attack
@@ -132,12 +138,21 @@ class Audio:
                 + 0.23 * sin(3 * pulse + 0.85)
             )
             intake = sin(phase * 4 + 0.7) + 0.65 * sin(phase * (7 if v6 else 5) + 0.35)
-            values[j] += scale * (
-                (1450 + 2340 * load) * exhaust
-                + (155 + 800 * load) * intake
-                + (1150 - 400 * load) * sin(crank * 2)
-                + 650 * sin(crank)
+            # Low-pass the firing pulses separately from intake harmonics.
+            # Crank-order modulation follows load and softens at lift-off.
+            resonance += cutoff * (exhaust - resonance)
+            exhaust = 0.43 * exhaust + 0.84 * resonance + 0.21 * load * sin(pulse + crank * 2)
+            values[j] += (
+                scale
+                * limiter
+                * (
+                    (1450 + 2340 * load) * exhaust
+                    + (155 + 800 * load) * intake
+                    + (1150 - 400 * load) * sin(crank * 2)
+                    + 650 * sin(crank)
+                )
             )
+        self.resonance[i] = resonance
         self.phase[i] = phase % (math.tau * cyl)
         self.pitch[i] = hz
         self.load[i] = load
@@ -164,7 +179,9 @@ class Audio:
                 for channel in self.channels[:2]:
                     channel.stop()
             self.idle = True
-            self.crash = self.shift = self.tyre_level = self.scrape_level = 0.0
+            self.crash = self.shift = self.tyre_level = self.scrape_level = self.debris = 0.0
+            self.gear[:] = [0] * 3
+            self.pitch[:] = self.load[:] = self.resonance[:] = [0.0] * 3
             if self.capture:
                 self.capture(bytes(n * 2))
             return
@@ -182,6 +199,7 @@ class Audio:
                 return
             n = max(n, round(self.rate * 0.031))
         motors = [0.0] * n
+        rival_bank = None
         if active:
             for i, car in enumerate(cars):
                 if car:
@@ -192,10 +210,19 @@ class Audio:
                 )
                 distance = source.position.distance_to(players[0].position)
                 if distance < 240:
-                    self.motor(2, source, motors, 0.42 * (1 - distance / 240) ** 2)
+                    rival_bank = [0.0] * n
+                    self.motor(2, source, rival_bank, 0.42 * (1 - distance / 240) ** 2)
+                    listener = players[0]
+                    rel = source.position - listener.position
+                    side = rel.y * math.cos(listener.heading) - rel.x * math.sin(listener.heading)
+                    self.pan += (max(-0.88, min(0.88, side / max(12, distance))) - self.pan) * (
+                        1 - math.exp(-dt * 16)
+                    )
         slip = max((abs(c.slip_angle) for c in players), default=0.0)
         speed = max((c.speed_kmh for c in players), default=0)
         loose = any(c.surface != "asphalt" for c in players)
+        gravel = any(c.surface == "gravel" for c in players)
+        self.debris = max(self.debris, min(1, max(0, impact - 6) / 9))
         target = (
             min(1.0, max(0.0, slip - 0.058) * 4.7)
             * min(1.0, speed / 28)
@@ -212,6 +239,7 @@ class Audio:
         engine = array("h")
         fx = array("h")
         decay = math.exp(-10 / self.rate)
+        tail_decay = math.exp(-5 / self.rate)
         for i in range(n):
             self.time += 1 / self.rate
             t = self.time
@@ -230,7 +258,14 @@ class Audio:
                 + 745 * sin(self.whine * 2.03)
                 + 370 * self.low
             )
-            contact = self.low * (470 + 2300 * loose) * wind + 1450 * self.air * wind
+            squeal *= 0.86 + 0.12 * sin(self.whine * 0.021) + 0.08 * sin(47 * t)
+            contact = self.low * (470 + 1900 * loose) * wind + 1450 * self.air * wind
+            if gravel:
+                contact += wind * (1000 * sin(670 * t) + 2700 * noise**7)
+            elif loose:
+                contact += wind * 1650 * self.air
+            contact += self.debris * (3200 * noise**9 + 1150 * sin(2680 * t) * sin(65 * t))
+            self.debris *= tail_decay
             if rain:
                 contact += noise * (150 + 540 * wind)
             contact += self.scrape_level * (2600 * noise + 1450 * sin(4215 * t + sin(224 * t)))
@@ -238,7 +273,22 @@ class Audio:
             hit += 3200 * self.shift * (sin(485 * t) + 0.32 * noise)
             self.crash *= decay
             self.shift *= decay * decay
-            engine.append(int(max(-16000, min(16000, motors[i])) * self.volume * self.engine))
+            motor = motors[i]
+            if rival_bank is not None:
+                other = rival_bank[i]
+                if self.stereo and not self.capture:
+                    for scale in (1 - self.pan, 1 + self.pan):
+                        engine.append(
+                            int(
+                                max(-16000, min(16000, motor + scale * other))
+                                * self.volume
+                                * self.engine
+                            )
+                        )
+                else:
+                    motor += other
+            if rival_bank is None or not self.stereo or self.capture:
+                engine.append(int(max(-16000, min(16000, motor)) * self.volume * self.engine))
             fx.append(
                 int(
                     16300 * math.tanh((hit + contact + squeal) / 16300) * self.volume * self.effects
@@ -250,7 +300,7 @@ class Audio:
             if self.capture:
                 continue
             if not channel.get_queue():
-                chunk = pygame.mixer.Sound(buffer=self.pcm(bank))
+                chunk = pygame.mixer.Sound(buffer=bank if len(bank) == 2 * n else self.pcm(bank))
                 if not channel.get_busy():
                     channel.play(chunk)
                 else:

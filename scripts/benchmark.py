@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import platform
 import statistics
 import time
@@ -18,12 +17,11 @@ def main():
     if args.frames < 30:
         parser.error("--frames must be at least 30")
     if args.headless:
-        os.environ["SDL_VIDEODRIVER"] = "dummy"
-        os.environ["SDL_AUDIODRIVER"] = "dummy"
+        parser.error("This benchmark requires a hardware OpenGL window")
     import pygame
 
     from gullyshift.app import Game
-    from gullyshift.config import Settings
+    from gullyshift.config import HIGH, Settings
     from gullyshift.physics import STEP
     from gullyshift.session import Driver
 
@@ -31,10 +29,10 @@ def main():
     pygame.font.init()
     results = []
     try:
-        for quality in (1, 0):
+        for quality in (HIGH,):
             for resolution in (0, 1):
                 game = Game(Settings(resolution, quality, 0), Path("unused-settings.json"))
-                for mode in range(3):
+                for mode in (2, 1):
                     game.start()
                     game.race.countdown = 0
                     game.camera.mode = mode
@@ -62,7 +60,7 @@ def main():
                     results.append(
                         {
                             "resolution": [game.window.get_width(), game.window.get_height()],
-                            "quality": ("Low", "High")[quality],
+                            "quality": "High",
                             "camera": game.camera.MODES[mode],
                             "frames": args.frames,
                             "fps": round(1000 / statistics.mean(times), 2),
@@ -70,6 +68,9 @@ def main():
                             "p95_ms": round(ordered[round(0.95 * (len(ordered) - 1))], 3),
                         }
                     )
+                game.gpu.release()
+                pygame.display.quit()
+                pygame.display.init()
     finally:
         pygame.quit()
     cpu = platform.processor()
@@ -88,7 +89,7 @@ def main():
         "cpu": cpu or "unknown",
         "python": platform.python_version(),
         "pygame": pygame.version.ver,
-        "video": "dummy" if args.headless else "window",
+        "video": "window",
         "conditions": (
             "Canal Ring circuit with 3 rivals and 4 traffic cars, route-following test driver, "
             "60 warmup frames, uncapped update and draw, no vsync requested"

@@ -26,7 +26,7 @@ def proof(g, out):
             g.garage.angle = angle
             g.draw(capture=True)
             if not g.gpu:
-                raise RuntimeError(g.renderer_warning)
+                raise RuntimeError("Mandatory OpenGL renderer unavailable")
             surface = g.capture_surface()
             sheet.blit(surface, (594 * (i % 2), 201 * (i // 2)), (327, 108, 594, 201))
         pygame.image.save(sheet, out / f"{spec.id}-angles.png")
@@ -50,7 +50,6 @@ def proof(g, out):
             for _ in range(180):
                 step(g, d)
             capture(g, out / f"{city}-{'wet' if wet else 'day'}.png")
-    g.settings.quality = 0
     start(g, "karachi_seafront", 3)
     capture(g, out / "local.png")
     g.screen = "menu"
@@ -83,7 +82,6 @@ def proof(g, out):
     studio.submit()
     assert studio.doc["id"] != saved
     studio.open_document(read_document(studio.directory / f"{saved}.json"))
-    g.settings.quality = 2
     g.settings.lighting = 0
     g.settings.rain = False
     g.rewards_enabled = True
@@ -117,4 +115,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        proof(game_for(Path(tmp) / "settings.json", "opengl", Settings(1, 1, 0)), args.out)
+        proof(
+            game_for(Path(tmp) / "settings.json", "opengl", Settings(resolution=1, volume=0)),
+            args.out,
+        )

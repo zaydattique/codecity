@@ -121,6 +121,9 @@ def main():
         restored = load_profile(game.garage_path, game.catalog)
         if restored.active != "raat" or "raat" not in restored.builds:
             raise RuntimeError("KE70 purchase failed")
+        game.gpu.release()
+        pygame.display.quit()
+        pygame.display.init()
         game = Game(Settings(volume=0), settings)
         if game.profile != restored:
             raise RuntimeError("Career did not survive restart")

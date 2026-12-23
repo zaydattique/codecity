@@ -22,7 +22,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 
 from gullyshift.app import Game
-from gullyshift.config import Settings
+from gullyshift.config import HIGH, Settings
 from gullyshift.garage import Build
 from gullyshift.physics import STEP, Input
 from gullyshift.render import Camera
@@ -31,12 +31,13 @@ from gullyshift.vehicle import METRES_PER_UNIT
 
 
 def check(game, backend):
-    if backend == "opengl" and not game.gpu:
-        raise RuntimeError(f"OpenGL fell back: {game.renderer_warning}")
+    if backend != "opengl" or not game.gpu:
+        raise RuntimeError("Mandatory OpenGL renderer unavailable")
 
 
 def game_for(path, backend, settings):
-    os.environ["GULLYSHIFT_RENDERER"] = backend
+    if backend != "opengl":
+        raise ValueError("Only High OpenGL is supported")
     pygame.display.quit()
     pygame.display.init()
     pygame.font.init()
@@ -51,8 +52,7 @@ def game_for(path, backend, settings):
 
 def capture(game, path):
     game.draw(capture=True)
-    if os.environ["GULLYSHIFT_RENDERER"] == "opengl":
-        check(game, "opengl")
+    check(game, "opengl")
     pygame.image.save(game.capture_surface(), str(path))
 
 
@@ -81,11 +81,11 @@ def stats(times):
 
 def measure(path, output, frames):
     rows = []
-    for backend in ("software", "opengl"):
+    for backend in ("opengl",):
         for resolution, quality, mode, lighting, rain in (
-            (0, 1, 0, 0, False),
-            (0, 0, 0, 1, True),
-            (1, 0, 3, 1, True),
+            (0, HIGH, 0, 0, False),
+            (0, HIGH, 0, 1, True),
+            (1, HIGH, 3, 1, True),
         ):
             game = game_for(path, backend, Settings(resolution, quality, 0, lighting, rain))
             driver = start(game, "canal_ring", mode)
@@ -111,7 +111,7 @@ def measure(path, output, frames):
                     total.append(end - t)
             row = {
                 "backend": backend,
-                "adapter": game.gpu.ctx.info["GL_RENDERER"] if game.gpu else "SDL software",
+                "adapter": game.gpu.ctx.info["GL_RENDERER"],
                 "resolution": list(game.window.get_size()),
                 "quality": quality,
                 "mode": "local" if mode == 3 else "circuit",
@@ -185,8 +185,7 @@ def capture_all(path, out):
 
     def record(game):
         game.draw(capture=True)
-        if os.environ["GULLYSHIFT_RENDERER"] == "opengl":
-            check(game, "opengl")
+        check(game, "opengl")
         surface = game.capture_surface()
         if surface.get_size() != (960, 540):
             surface = pygame.transform.smoothscale(surface, (960, 540))
@@ -219,9 +218,9 @@ def capture_all(path, out):
         )
 
     try:
-        # Matched real motion with both backends. Same state and controller, no fake speed.
-        for backend in ("software", "opengl"):
-            g = game_for(path, backend, Settings(1, 1, 0))
+        # Matched real motion on High OpenGL. Same state and controller, no fake speed.
+        for backend in ("opengl",):
+            g = game_for(path, backend, Settings(resolution=1, volume=0))
             driver = start(g, "canal_ring")
             for _ in range(180):
                 step(g, driver)
@@ -229,7 +228,7 @@ def capture_all(path, out):
             clip(g, driver, f"lahore-{backend}", 72)
             if g.gpu:
                 g.gpu.release()
-        g = game_for(path, "opengl", Settings(1, 1, 0))
+        g = game_for(path, "opengl", Settings(resolution=1, volume=0))
         for city in ("canal_ring", "karachi_seafront", "islamabad_margalla", "murree_hill"):
             for night in (False, True):
                 g.settings.lighting = int(night)

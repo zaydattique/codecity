@@ -13,6 +13,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from stamp_build import stamp
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -21,6 +23,7 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     parser.add_argument("--verify", action="store_true", help="Run the frozen release check")
     args = parser.parse_args()
+    build = stamp()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="gullyshift-build-") as directory:
@@ -32,8 +35,10 @@ def main():
             "--noconfirm",
             "--clean",
             "--onefile",
-            "--collect-submodules",
+            "--collect-all",
             "glcontext",
+            "--collect-all",
+            "moderngl",
             "--name",
             "GullyShift",
             "--paths",
@@ -55,36 +60,59 @@ def main():
         subprocess.run(command, cwd=ROOT, check=True)
         name = "GullyShift.exe" if sys.platform == "win32" else "GullyShift"
         executable = temp / "dist" / name
-        if args.verify:
-            report = temp / "release-check.json"
-            env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
-            # Avoid resolving resources from the source tree or a development environment.
-            env.pop("PYTHONPATH", None)
-            env.pop("PYTHONHOME", None)
+        for gate, flag in [("package-check", "--package-check")] + (
+            [("graphics-check", "--release-check")] if args.verify else []
+        ):
+            report = temp / f"{gate}.json"
+            env = dict(os.environ)
+            # Do not inherit renderer or Python environment overrides.
+            for key in (
+                "PYTHONPATH",
+                "PYTHONHOME",
+                "GULLYSHIFT_RENDERER",
+                "SDL_VIDEODRIVER",
+                "SDL_AUDIODRIVER",
+                "LIBGL_ALWAYS_SOFTWARE",
+                "MESA_LOADER_DRIVER_OVERRIDE",
+            ):
+                env.pop(key, None)
+            if gate == "package-check":
+                env["SDL_VIDEODRIVER"] = "dummy"
+                env["SDL_AUDIODRIVER"] = "dummy"
             result = subprocess.run(
-                [str(executable), "--release-check", str(report)],
+                [str(executable), flag, str(report)],
                 cwd=temp,
                 env=env,
-                timeout=180,
+                timeout=300,
                 check=False,
             )
             if not report.exists():
-                raise RuntimeError(f"Frozen check produced no report, exit {result.returncode}")
+                raise RuntimeError(f"Frozen {gate} produced no report, exit {result.returncode}")
             data = json.loads(report.read_text(encoding="utf-8"))
             shutil.copy2(report, output / report.name)
+            if (
+                data.get("build_sha") != build["sha"]
+                or data.get("manifest_sha256") != build["manifest_sha256"]
+            ):
+                raise RuntimeError(f"Frozen {gate} identity mismatch. See {output / report.name}")
             if result.returncode or not data.get("passed"):
-                raise RuntimeError(f"Frozen check failed. See {output / report.name}")
+                raise RuntimeError(f"Frozen {gate} failed. See {output / report.name}")
         shutil.copy2(executable, output / name)
     license_path = ROOT / "assets" / "OFL.txt"
     guide = ROOT / "scripts" / "RELEASE.txt"
     digest = hashlib.sha256((output / name).read_bytes()).hexdigest()
     checksum = f"{digest}  {name}\n"
     (output / "SHA256SUMS.txt").write_text(checksum, encoding="utf-8")
-    archive = output / f"GullyShift-{sys.platform}-{platform.machine()}.zip"
+    archive = output / f"GullyShift-{build['version']}-{sys.platform}-{platform.machine()}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
         bundle.write(output / name, name)
         bundle.write(license_path, "OFL.txt")
         bundle.write(guide, "RELEASE.txt")
+        bundle.write(ROOT / "data/build-info.json", "build-info.json")
+        bundle.write(ROOT / "data/asset-manifest.json", "asset-manifest.json")
+        bundle.write(output / "package-check.json", "package-check.json")
+        if args.verify:
+            bundle.write(output / "graphics-check.json", "graphics-check.json")
         pygame_license = importlib.metadata.distribution("pygame-ce").locate_file(
             "pygame/docs/generated/LGPL.txt"
         )

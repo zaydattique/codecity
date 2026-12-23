@@ -2,6 +2,8 @@
 
 import argparse
 import hashlib
+import json
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -17,10 +19,14 @@ WHEELS = {
         "914ee1b38ad9c107ac4900aa491e4b0d22a1218645113afdb6028bed799eb27f"
     ),
 }
-GAME = "gullyshift-0.8.0-py3-none-any.whl"
+VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+GAME = f"gullyshift-{VERSION}-py3-none-any.whl"
 
 
 def bundle(directory, out, revision):
+    stamp = json.loads((ROOT / "data/build-info.json").read_text())
+    if stamp["sha"] != revision or stamp["version"] != VERSION:
+        raise ValueError("Build stamp mismatch")
     files = {}
     for name in (*WHEELS, GAME):
         path = directory / name
@@ -43,10 +49,12 @@ def bundle(directory, out, revision):
                     if z.read(f"gullyshift/{source.name}") != source.read_bytes():
                         raise ValueError(f"Stale {source}")
         files[f"wheelhouse/{name}"] = data
+    files["build-info.json"] = (ROOT / "data/build-info.json").read_bytes()
+    files["asset-manifest.json"] = (ROOT / "data/asset-manifest.json").read_bytes()
     files["OFL.txt"] = (ROOT / "assets/OFL.txt").read_bytes()
     for item in ("THIRD_PARTY.txt", "Install-and-run.ps1", "laptop.py"):
         files[item] = (ROOT / "scripts" / item).read_bytes()
-    files["README.txt"] = f"""GULLYSHIFT | Windows x64 | {revision}
+    files["README.txt"] = f"""GULLYSHIFT {VERSION} | Windows x64 | {revision}
 
 Extract the complete archive. Requires 64-bit CPython 3.12 with pip and venv.
 Open PowerShell inside the extracted folder and run
@@ -58,7 +66,8 @@ W/S accelerate and brake. A/D steer. Space pulls the handbrake.
 Left Shift boosts, V looks back, C cycles camera, Escape pauses.
 Studio uses F2 for a starter, F3 for theme, F6 to validate and F5 to test.
 
-Hardware OpenGL 3.3 is recommended. Software fallback has simpler art.
+Hardware OpenGL 3.3 core is required. High graphics only.
+Settings > Graphics provides diagnostics. F11 toggles full screen.
 Windows hardware performance, physical listening and presentation quality remain open.
 The game needs no internet. This is a Python distribution, not a Windows EXE.
 """.encode()

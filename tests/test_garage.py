@@ -121,7 +121,7 @@ def test_game_garage_equips_and_drives(tmp_path):
         game.event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
         game.start()
         assert game.car.appearance.paint == 1
-        for mode in range(3):
+        for mode in (1, 2):
             game.camera.mode = mode
             game.draw()
     finally:
@@ -165,7 +165,7 @@ def test_upgrade_changes_simulated_acceleration_and_braking():
 def test_all_garage_appearances_render():
     from pygame import Vector2
 
-    from gullyshift.render import draw_car
+    from scripts.legacy.render import draw_car
 
     pygame.display.init()
     try:
@@ -208,7 +208,7 @@ def test_legacy_profile_preserves_equipment_and_balance(tmp_path):
 
 
 def test_roster_meshes_and_lamps_are_distinct():
-    from gullyshift.car_mesh import body_mesh, rear_lamps
+    from scripts.legacy.car_mesh import body_mesh, rear_lamps
 
     catalog = load_catalog()
     assert len({body_mesh(Build().appearance(spec)) for spec in catalog}) == 6

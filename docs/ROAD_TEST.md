@@ -1,4 +1,24 @@
-# Road test after PR 25
+# GULLYSHIFT 0.10.0 road test
+
+The production path requires hardware GL 3.3 core. The figures below are isolated Linux SDL offscreen CPU rendering on Mesa 25.0.7 llvmpipe, LLVM 19.1.7, 256 bits. The adapter would be rejected on an ordinary launch. A test-only harness used the production renderer with the hardware guard replaced for lab inspection. Each row measures 20 uncaptured wall-clock frames after four warm-up frames. A separate timer-query sample was excluded. These short, shared-host measurements cannot validate Windows or establish a comparative speedup.
+
+| Scene | Window | Scene per player | FPS | p95 ms |
+| --- | --- | --- | ---: | ---: |
+| Lahore dry day, circuit | 1280 × 720 | 1280 × 720 | 3.86 | 396.48 |
+| Lahore wet night, local | 1280 × 720 | 1280 × 360 | 3.62 | 521.44 |
+| Lahore wet night, circuit | 960 × 540 | 960 × 540 | 8.62 | 159.78 |
+
+Median 720p dry update took 48.07 ms and drawing took 189.94 ms. The main scene took the longest in that isolated timer sample. A laptop may have completely different costs. Use the native checks in [the release guide](HIGH_ONLY_RELEASE.md). No 1080p or ten-minute physical run is available.
+
+The offscreen comparison uses the 0.9.1 wheel and candidate on the same four circuits, 24 metres from the start with the same orange Mark X, road tangent, chase setting, time and weather. Both resolutions include day and wet night. The Garage set covers six cars at four angles. The moving frames use the same controller sequence and may differ in position after drivetrain changes. The first iteration exposed prominent head restraints and uniformly triangular pines. The revision lowered rear restraints, varied branches and spacing, and retained the kerb and shadow detail.
+
+The private reference has stronger motion cues, deeper body recesses, finer city detail and more convincing water spray. The candidate still uses stylised glazing, crossed foliage, planar reflections and procedural sound. Murree has visual terrain with planar road physics. Body damage remains local to the current run. Physical listening, recognition by independent viewers, frame pacing and interactive parity remain open.
+
+The four separate diagnostic clips use scripts/film.py with --stride 2, a 24 Hz control stream, 120 Hz simulation and 12 encoded frames per simulated second with the game PCM. Recovery stayed in a slide for 44 control samples after release, recovered without damage, and the opposing input struck the side barrier. The city sequence includes a Murree DNF and restart. The Studio sequence uses temporary saves. All previous profile tables below describe historical versions only.
+
+## Historical road test after PR 25
+
+Historical PR #26 evidence. 0.9.0 removes production fallback and other profiles. See [current release checks](HIGH_ONLY_RELEASE.md).
 
 **Visual and hardware acceptance remain open.** The new captures are real Python game output on Linux with offscreen SDL and Mesa llvmpipe. They show the actual materials and camera. They cannot establish real-time playback on Windows. No footage or textures from the private comparison were incorporated.
 
@@ -10,7 +30,7 @@ Earlier Lahore capture from PR 25
 
 ![Earlier native GL scene](road-test/pr25.jpg)
 
-Lahore today, with the same route but a different point on the lap
+Lahore in PR #26, with the same route but a different point on the lap
 
 ![Lahore chase](road-test/canal_ring-day.jpg)
 

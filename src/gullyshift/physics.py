@@ -44,6 +44,12 @@ class Car:
     boosting: bool = False
     braking: bool = False
     wheel_phase: float = 0
+    wheel_angles: tuple = (0.0, 0.0, 0.0, 0.0)
+    previous_pose: tuple | None = None
+    body_roll: float = 0
+    body_pitch: float = 0
+    heave: float = 0
+
     nitro_locked: bool = False
     impact: float = 0
     impact_event: float = 0
@@ -68,6 +74,24 @@ class Car:
     surface: str = "asphalt"
     road_tangent: Vector2 = field(default_factory=lambda: Vector2(1, 0))
 
+    def interpolated(self, fraction):
+        """Render-only state. Never feed an interpolated pose back into the tyres."""
+        if self.previous_pose is None or fraction >= 1 or self.damage.totaled:
+            return self
+        from copy import copy
+
+        old, heading, wheels = self.previous_pose
+        if self.position.distance_squared_to(old) > 100:
+            return self
+        result = copy(self)
+        result.position = old.lerp(self.position, fraction)
+        result.heading = heading + math.remainder(self.heading - heading, math.tau) * fraction
+        result.wheel_angles = tuple(
+            a + math.remainder(b - a, math.tau) * fraction
+            for a, b in zip(wheels, self.wheel_angles, strict=True)
+        )
+        return result
+
     @classmethod
     def at_start(cls, track: Track, tune=None, appearance=None, vehicle=None):
         direction = (track.path[1] - track.path[0]).normalize()
@@ -91,6 +115,7 @@ class Car:
     def step(self, controls: Input, track: Track, dt=STEP, wet=False):
         if self.damage.totaled or dt <= 0:
             return
+        self.previous_pose = (self.position.copy(), self.heading, self.wheel_angles)
         self.impact = 0
         self.braking = controls.brake or controls.handbrake
         self.wheel_phase = (
@@ -106,7 +131,12 @@ class Car:
         vx = self.velocity.dot(forward) * METRES_PER_UNIT
         vy = self.velocity.dot(side) * METRES_PER_UNIT
         speed = math.hypot(vx, vy)
-        target_steer = clamp(controls.steer, -1, 1) * v.max_steer
+        # Steering rack travel tapers at highway speeds. Retain countersteer
+        # authority after a rear slide starts.
+        limit = 1 - 0.38 * clamp((speed - 18) / 24, 0, 1) * (
+            1 - clamp(abs(self.slip_angle) * 4, 0, 1)
+        )
+        target_steer = clamp(controls.steer, -limit, limit) * v.max_steer
         target_steer *= 1 - 0.55 * self.damage.steering / 100
         rate = 1.9 * (self.tune.handling / 1.35) / (1 + speed / 55)
         self.steer_angle += clamp(target_steer - self.steer_angle, -rate * dt, rate * dt)
@@ -138,7 +168,7 @@ class Car:
         engine *= 0 if self.shift_time > 0 else 1
         if self.boosting:
             engine *= 1.35
-        drive = throttle * engine
+        drive = min(throttle, 0.76 * throttle + 0.24 * self.throttle_load) * engine
         if controls.brake:
             if vx > 0.15:
                 drive = (
@@ -152,6 +182,8 @@ class Car:
             drive = throttle * v.mass * 5
         elif not throttle:
             drive = -math.copysign(v.mass * min(2.4, speed * 0.035), vx) if abs(vx) > 0.05 else 0
+        if self.surface == "gravel" and abs(vx) > 0.15:
+            drive -= math.copysign(min(0.8, 0.065 * speed) * v.mass, vx)
         resistance = 0.5 * 1.225 * v.drag_area * speed * speed + v.mass * 0.12
         if abs(vx) > 0.05:
             drive -= math.copysign(min(resistance, abs(vx) * v.mass / dt), vx)
@@ -221,6 +253,27 @@ class Car:
         ax = (fx_f * math.cos(self.steer_angle) + fx_r - fy_f * math.sin(self.steer_angle)) / v.mass
         self.longitudinal_accel = ax
         self.lateral_accel = ay
+        # Filter the sprung mass separately from instantaneous tyre loads.
+        settle = 1 - math.exp(-dt * 11)
+        self.body_roll += (clamp(-ay * v.height * 0.012, -0.095, 0.095) - self.body_roll) * settle
+        self.body_pitch += (clamp(-ax * 0.005, -0.048, 0.048) - self.body_pitch) * settle
+        bump = 0.19 * math.sin(self.wheel_phase * 3) if self.surface != "asphalt" else 0.0
+        self.heave += (bump - self.heave) * settle
+        # Wheel centre velocity from rigid-body rotation, projected onto each
+        # rolling direction. Inside and outside tyres take different paths.
+        turns = []
+        for i, phase in enumerate(self.wheel_angles):
+            rear = i < 2
+            angle = 0 if rear else self.steer_angle
+            across = (1 if i % 2 else -1) * 0.30 * v.wheelbase
+            along = -lr if rear else lf
+            travel = (vx - self.yaw_rate * across) * math.cos(angle) + (
+                vy + self.yaw_rate * along
+            ) * math.sin(angle)
+            if rear:
+                travel *= 1 - self.rear_lock
+            turns.append((phase + travel * dt / v.wheel_radius) % math.tau)
+        self.wheel_angles = tuple(turns)
         # Account for rotation of the body frame when integrating world velocity.
         new_vx = vx + (ax + self.yaw_rate * vy) * dt
         new_vy = vy + (ay - self.yaw_rate * vx) * dt

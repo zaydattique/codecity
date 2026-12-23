@@ -63,7 +63,7 @@ def test_city_modes_weather_and_contact(cities, track_id):
 
 
 @pytest.mark.parametrize("resolution", (0, 1))
-def test_city_rendering_day_and_rain(tmp_path, resolution):
+def test_city_game_dispatch_day_and_rain(tmp_path, resolution):
     pygame.display.init()
     pygame.font.init()
     try:
@@ -75,17 +75,17 @@ def test_city_rendering_day_and_rain(tmp_path, resolution):
             game.event_track = i
             game.start()
             game.race.countdown = 0
-            for mode in (0, 1, 2):
+            for mode in (1, 2):
                 game.camera.mode = mode
                 game.draw()
-                frames.add(pygame.image.tobytes(game.canvas, "RGB"))
+                frames.add(game.gpu.views[-1])
             game.settings.rain = True
             game.settings.lighting = 1
             game.draw()
-            frames.add(pygame.image.tobytes(game.canvas, "RGB"))
+            frames.add(game.gpu.views[-1])
             game.settings.rain = False
             game.settings.lighting = 0
-        assert len(frames) == 16
+        assert len(frames) == 12
     finally:
         pygame.quit()
 

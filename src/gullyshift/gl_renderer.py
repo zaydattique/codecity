@@ -2,7 +2,9 @@
 
 import math
 import random
+import time
 from array import array
+from collections import OrderedDict
 from dataclasses import replace
 
 import moderngl
@@ -19,11 +21,14 @@ from gullyshift.city_scene import (
     road_signs,
     waterside_strips,
 )
+from gullyshift.config import HIGH
+from gullyshift.diagnostics import logger, require_hardware
+from gullyshift.garage import Appearance
 from gullyshift.materials import FRAGMENT, RESOLVE, VERTEX
 from gullyshift.resources import resource_root
 from gullyshift.studio_art import image_sprite, scenery_faces
 from gullyshift.track import visual_path
-from gullyshift.vehicle_geometry import DIMENSIONS, body
+from gullyshift.vehicle_geometry import DIMENSIONS
 
 OVERLAY_VERTEX = """
 #version 330
@@ -36,7 +41,7 @@ OVERLAY_FRAGMENT = """
 uniform sampler2D image;
 in vec2 uv;
 out vec4 color;
-void main() { color=texture(image,uv); }
+void main() { color=texture(image,vec2(uv.x,1.-uv.y)); }
 """
 
 SKY_FRAGMENT = """
@@ -168,9 +173,10 @@ class Dynamic:
             raise ValueError("Dynamic mesh capacity exceeded")
         self.vbo.orphan()
         self.ibo.orphan()
-        self.vbo.write(mesh.vertices.tobytes())
-        self.ibo.write(mesh.indices.tobytes())
-        self.vao.render(vertices=len(mesh.indices))
+        self.vbo.write(mesh.vertices)
+        self.ibo.write(mesh.indices)
+        self.length = len(mesh.indices)
+        self.vao.render(vertices=self.length)
 
     def release(self):
         self.vao.release()
@@ -190,7 +196,11 @@ class WorldMesh:
         ys = [p[1] for p in points]
         x, y = sum(xs) / len(xs), sum(ys) / len(ys)
         large = max(xs) - min(xs) > 300 or max(ys) - min(ys) > 300
+        # Faces entirely below the mirror's fragment clip plane cannot contribute.
+        # Store them together so the reflected draw skips their vertices too.
         key = None if large else (math.floor(x / 320), math.floor(y / 320))
+        if max(p[2] for p in points) < 0.56:
+            key = ("ground", key)
         if key not in self.cells:
             self.cells[key] = Mesh()
         self.cells[key].face(points, color, material, uv)
@@ -200,6 +210,7 @@ class WorldMesh:
 
     def upload(self, ctx, program):
         batch = WorldBatch({key: mesh.upload(ctx, program) for key, mesh in self.cells.items()})
+        batch.lamps = Planting(ctx, program, *self.lamps) if getattr(self, "lamps", None) else None
         batch.plants = Planting(ctx, program, *self.plants) if hasattr(self, "plants") else None
         return batch
 
@@ -211,17 +222,23 @@ class WorldBatch:
             cells[None] = cells.pop(None)
 
     def release(self):
+        if self.lamps:
+            self.lamps.release()
         if self.plants:
             self.plants.release()
         for mesh in self.cells.values():
             mesh.release()
 
-    def draw(self, eye, forward, quality, shadow=False):
+    def draw(self, eye, forward, quality, shadow=False, mirrored=False):
         eye = Vector2(eye)
         forward = Vector2(forward)
         # The large ground cell is completely occluded under the street.
         # Submit it last to preserve early depth rejection on opaque fragments.
         for key, mesh in self.cells.items():
+            if key and key[0] == "ground":
+                if mirrored or shadow:
+                    continue
+                key = key[1]
             if key is not None:
                 rel = Vector2((key[0] + 0.5) * 320, (key[1] + 0.5) * 320) - eye
                 # Conservative expanded sphere accounts for any geometry crossing cells.
@@ -230,13 +247,15 @@ class WorldBatch:
                 radius = 385
                 if shadow and rel.length_squared() > (590 + radius) ** 2:
                     continue
-                if depth < -radius or depth > (850, 1810, 1350)[quality] + radius:
+                if not shadow and (depth < -radius or depth > 1810 + radius):
                     continue
-                if lateral > max(0, depth) * 1.65 + radius:
+                if not shadow and lateral > max(0, depth) * 1.65 + radius:
                     continue
             mesh.draw()
         if self.plants:
             self.plants.draw(eye, forward, quality, shadow)
+        if self.lamps:
+            self.lamps.draw(eye, forward, quality, shadow)
 
 
 def wheel_mesh(style, wheels):
@@ -246,11 +265,13 @@ def wheel_mesh(style, wheels):
     width = style.tyre
     rings = [
         (-width / 2, radius * 0.83),
-        (-width * 0.4, radius * 0.96),
-        (width * 0.4, radius * 0.96),
+        (-width * 0.41, radius * 0.98),
+        (-width * 0.32, radius),
+        (width * 0.32, radius),
+        (width * 0.41, radius * 0.98),
         (width / 2, radius * 0.83),
     ]
-    count = 24
+    count = 32
 
     def point(y, r, i):
         a = i * math.tau / count
@@ -269,6 +290,21 @@ def wheel_mesh(style, wheels):
             [point(y + sign * 0.08, radius * 0.59, i) for i in range(count)], (95, 101, 104), 2
         )
         mesh.face([point(y + sign * 0.12, radius * 0.48, i) for i in range(count)], (28, 31, 33))
+        # Bead, machined rim lip and inset brake rotor behind the spokes.
+        for inner, outer, depth, c in (
+            (0.65, 0.83, 0.01, (37, 38, 40)),
+            (0.54, 0.62, 0.146, (182, 184, 184)),
+            (0.23, 0.446, 0.14, (89, 84, 80)),
+        ):
+            for i in range(count):
+                mesh.face(
+                    [
+                        point(y + sign * depth, radius * r, j)
+                        for j, r in ((i, inner), (i, outer), (i + 1, outer), (i + 1, inner))
+                    ],
+                    c,
+                    8 if inner == 0.54 else 0,
+                )
         spokes = (5, 8, 10)[wheels]
         for i in range(spokes):
             a = i * math.tau / spokes
@@ -293,8 +329,6 @@ def wheel_mesh(style, wheels):
 
 
 def vehicle_body(appearance):
-    if appearance.decal:
-        return body(Mesh(), appearance).weld()
     return meshpack.load(Mesh(), appearance)
 
 
@@ -486,14 +520,40 @@ def world_mesh(street, atlas):
                 continue
             p = pos + f * (row * 5) + s * (-half + i * track.width / 12)
             strip(p, p + f * 5, s, s, 0, track.width / 12, 0.55, (221, 218, 198))
+    poles = []
     for dist in range(45, int(track.length), 155):
         p, f = track.sample(dist)
         s = Vector2(-f.y, f.x)
         p -= s * (half + 12)
         if track.nearest(p)[2] < half + 6:
             continue
-        mesh.box(p.x - 1, p.y - 1, 0, 2, 2, 51, (105, 109, 104))
-        mesh.box(p.x - 4, p.y - 3, 50, 8, 6, 2, (232, 210, 159), 4)
+        poles.append((p.x, p.y, 1.0, math.atan2(s.y, s.x)))
+    if poles:
+        lamp = Mesh()
+        # Local +X faces the carriageway. Fluted base, tapered post and cantilever.
+        for z, top, r, tip in ((0, 6, 1.65, 1.28), (6, 51, 0.86, 0.44)):
+            for i in range(8):
+                lamp.face(
+                    [
+                        (
+                            radius * math.cos(j * math.pi / 4),
+                            radius * math.sin(j * math.pi / 4),
+                            level,
+                        )
+                        for j, radius, level in (
+                            (i, r, z),
+                            (i + 1, r, z),
+                            (i + 1, tip, top),
+                            (i, tip, top),
+                        )
+                    ],
+                    (83, 91, 90),
+                    14,
+                )
+        lamp.box(-0.5, -0.48, 50, 10, 0.96, 1, (118, 122, 119), 14)
+        lamp.box(7, -1.5, 49, 6, 3, 1.5, (60, 69, 68), 14)
+        lamp.box(7.3, -1.3, 48.7, 5.4, 2.6, 0.38, (255, 225, 173), 15)
+        mesh.lamps = lamp, poles
     return mesh
 
 
@@ -516,9 +576,27 @@ class Atlas:
         return ((u0, v0), (u1, v0), (u1, v1), (u0, v1))
 
 
+class GraphicsContextError(RuntimeError):
+    """OpenGL reported a context/draw error."""
+
+
 class Renderer:
     def __init__(self):
         self.ctx = moderngl.create_context(require=330)
+        adapter = " / ".join(
+            str(self.ctx.info.get(k, "unavailable"))
+            for k in ("GL_VENDOR", "GL_RENDERER", "GL_VERSION")
+        )
+        logger().info("OpenGL adapter %s", adapter)
+        require_hardware(self.ctx)
+        try:
+            self.initialize()
+        except Exception as exc:
+            raise GraphicsContextError(
+                f"{adapter}\nHigh graphics initialization failed: {exc}"
+            ) from exc
+
+    def initialize(self):
         self.program = self.ctx.program(vertex_shader=VERTEX, fragment_shader=FRAGMENT)
         self.overlay_program = self.ctx.program(
             vertex_shader=OVERLAY_VERTEX, fragment_shader=OVERLAY_FRAGMENT
@@ -527,12 +605,17 @@ class Renderer:
         self.post = self.ctx.program(vertex_shader=OVERLAY_VERTEX, fragment_shader=RESOLVE)
         self.post_quad = self.ctx.simple_vertex_array(self.post, self.quad, "p")
         self.target = None
+        self.targets = OrderedDict()
+        self.last_passes = {}
         self.overlay = self.ctx.simple_vertex_array(self.overlay_program, self.quad, "p")
         self.sky_program = self.ctx.program(
             vertex_shader=OVERLAY_VERTEX, fragment_shader=SKY_FRAGMENT
         )
         self.sky_quad = self.ctx.simple_vertex_array(self.sky_program, self.quad, "p")
         self.ui = self.ctx.texture((1280, 720), 4)
+        self.ui.swizzle = (
+            "BGRA" if pygame.Surface((1, 1), pygame.SRCALPHA, 32).get_shifts()[0] == 16 else "RGBA"
+        )
         self.ui.filter = (moderngl.LINEAR, moderngl.LINEAR)
         self.grain = self.ctx.texture(
             (256, 256), 4, (resource_root() / "assets/aggregate.rgba").read_bytes()
@@ -556,12 +639,15 @@ class Renderer:
         self.reflected.filter = (moderngl.LINEAR, moderngl.LINEAR)
         self.program["damage"] = (0, 0, 0, 0)
         self.program["brake"] = 0.0
+        self.program["paintColor"] = (241 / 255, 105 / 255, 40 / 255)
+        self.program["decal"] = 0
+        self.program["bodySize"] = (1, 1, 1)
 
         self.scene = None
         self.street = None
         self.atlas = None
         self.cars = {}
-        self.reduced = {}
+        self.scenes = OrderedDict()
         self.wheels = {}
         stage = Mesh()
         stage.plane(
@@ -585,16 +671,34 @@ class Renderer:
         self.stage = stage.upload(self.ctx, self.program)
         self.viewport = (0, 0, 1280, 720)
         self.dynamic = Dynamic(self.ctx, self.program)
-        self.last_frame = None
+        self.mark_cache = OrderedDict()
+        spray = Mesh()
+        for i in range(84):
+            spray.face(
+                [(i, 0.0, 0.0), (i, 1.0, 0.0), (i, 1.0, 1.0), (i, 0.0, 1.0)],
+                (176, 189, 195),
+                17,
+                ((-1, -1), (1, -1), (1, 1), (-1, 1)),
+            )
+        self.spray = spray.upload(self.ctx, self.program)
+        self.profile_next = False
+        self.queries = []
+        self.timer_queries_available = True
+        self.shadow_key = None
+        if self.ctx.error != "GL_NO_ERROR":
+            raise GraphicsContextError("OpenGL initialization reported an error")
 
     def release(self):
-        if self.scene:
-            self.scene.release()
-            self.atlas.release()
-        for mesh in (*self.cars.values(), *self.reduced.values(), *self.wheels.values()):
+        for scene, atlas, _, _ in self.scenes.values():
+            scene.release()
+            atlas.release()
+        for mesh in (*self.cars.values(), *self.wheels.values()):
             mesh.release()
         self.stage.release()
         self.dynamic.release()
+        for _, stream in self.mark_cache.values():
+            stream.release()
+        self.spray.release()
         for resource in (
             self.post_quad,
             self.post,
@@ -617,15 +721,33 @@ class Renderer:
         self.free_target()
         self.ctx.release()
 
+    @staticmethod
+    def release_target(target):
+        target.depth_attachment.release()
+        target.color_attachments[0].release()
+        target.release()
+
     def free_target(self):
-        if self.target:
-            self.target.depth_attachment.release()
-            self.target.color_attachments[0].release()
-            self.target.release()
-            self.target = None
+        for target in self.targets.values():
+            self.release_target(target)
+        self.targets.clear()
+        self.target = None
+
+    def select_target(self, size):
+        if size not in self.targets:
+            if len(self.targets) >= 4:
+                self.release_target(self.targets.popitem(last=False)[1])
+            image = self.ctx.texture(size, 4)
+            image.repeat_x = image.repeat_y = False
+            self.targets[size] = self.ctx.framebuffer([image], self.ctx.depth_renderbuffer(size))
+        self.targets.move_to_end(size)
+        self.target = self.targets[size]
 
     def begin(self, viewport, height):
         self.viewport = (viewport.x, height - viewport.bottom, viewport.width, viewport.height)
+        self.screen_size = pygame.display.get_window_size()
+        self.construction_ms = self.submission_ms = 0.0
+        self.frame_views = []
         self.ctx.screen.use()
         self.ctx.scissor = None
         self.ctx.clear(0.07, 0.08, 0.08)
@@ -668,6 +790,7 @@ class Renderer:
         p["player"] = player
         p["beam"] = beam
         p["passID"] = 0
+        p["quality"] = HIGH
         p["mirrors"] = 0
         p["shadows"] = 0
         p["indoors"] = int(studio)
@@ -686,67 +809,67 @@ class Renderer:
         mesh.draw()
 
     def cache_scene(self, street):
-        if self.street is street:
-            return
-        if self.scene:
-            self.scene.release()
-            self.atlas.release()
-        atlas = Atlas()
-        self.scene = world_mesh(street, atlas).upload(self.ctx, self.program)
-        self.atlas = self.ctx.texture(
-            atlas.surface.get_size(), 4, pygame.image.tobytes(atlas.surface, "RGBA", True)
-        )
-        self.atlas.build_mipmaps()
-        self.atlas.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
-        self.poles = []
-        for dist in range(45, int(street.track.length), 155):
-            pos, f = street.track.sample(dist)
-            q = pos - Vector2(-f.y, f.x) * (street.track.width / 2 + 12)
-            if street.track.nearest(q)[2] >= street.track.width / 2 + 6:
-                self.poles.append(q)
+        key = id(street.track)
+        if key not in self.scenes:
+            begin = time.perf_counter()
+            if len(self.scenes) >= 3:
+                _, (scene, atlas_texture, _, _) = self.scenes.popitem(last=False)
+                scene.release()
+                atlas_texture.release()
+            atlas = Atlas()
+            scene = world_mesh(street, atlas).upload(self.ctx, self.program)
+            texture = self.ctx.texture(
+                atlas.surface.get_size(), 4, pygame.image.tobytes(atlas.surface, "RGBA", True)
+            )
+            texture.build_mipmaps()
+            texture.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+            texture.anisotropy = min(8.0, self.ctx.max_anisotropy)
+            poles = (
+                [
+                    Vector2(x + 10 * math.cos(a), y + 10 * math.sin(a))
+                    for x, y, _, a in scene.lamps.transforms
+                ]
+                if scene.lamps
+                else []
+            )
+            self.construction_ms += (time.perf_counter() - begin) * 1000
+            self.scenes[key] = (scene, texture, poles, street.track)
+        self.scenes.move_to_end(key)
+        self.scene, self.atlas, self.poles, _ = self.scenes[key]
         self.street = street
 
-    def car(self, car, distant=False):
+    def car(self, car):
         appearance = car.appearance
-        cache = self.reduced if distant else self.cars
-        if appearance not in cache:
-            if len(cache) >= 24:
-                cache.pop(next(iter(cache))).release()
-            geom = vehicle_body(appearance)
-            if distant:
-                # Omit small trim, dash, head restraints and underbody at distance.
-                idx = geom.indices
-                geom.indices = array(
-                    "I",
-                    (
-                        j
-                        for start in range(0, len(idx), 3)
-                        if geom.vertices[idx[start] * 12 + 11] in (2, 4, 7)
-                        for j in idx[start : start + 3]
-                    ),
-                )
-            cache[appearance] = geom.upload(self.ctx, self.program)
-        key = (appearance.body, appearance.wheels)
+        if appearance.body not in self.cars:
+            geom = vehicle_body(Appearance(body=appearance.body))
+            self.cars[appearance.body] = geom.upload(self.ctx, self.program)
         style = DIMENSIONS[appearance.body]
+        self.program["paintColor"] = tuple(c / 255 for c in appearance.color)
+        self.program["decal"] = appearance.decal
+        self.program["bodySize"] = (style.length, style.width, style.height)
+        key = (appearance.body, appearance.wheels)
         if key not in self.wheels:
             self.wheels[key] = wheel_mesh(style, appearance.wheels).upload(self.ctx, self.program)
         x, y = car.position
         heading = car.heading
-        roll = max(-0.10, min(0.10, -car.lateral_accel * car.vehicle.height * 0.012))
-        dive = max(-0.052, min(0.052, -car.longitudinal_accel * 0.005))
+        roll, dive = car.body_roll, car.body_pitch
         self.program["damage"] = (
             car.damage.front / 100,
             car.damage.rear / 100,
             car.damage.left / 100,
             car.damage.right / 100,
         )
-        self.program["brake"] = float(car.braking)
+        self.program["brake"] = -1.0 if car.reverse_hold >= 0.3 else float(car.braking)
         self.ctx.enable(moderngl.BLEND)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-        self.draw_mesh(cache[appearance], (x, y, 0.32), heading, roll, dive=dive)
+        self.draw_mesh(
+            self.cars[appearance.body], (x, y, 0.32 + car.heave), heading, roll, dive=dive
+        )
         self.ctx.disable(moderngl.BLEND)
         self.program["damage"] = (0, 0, 0, 0)
         self.program["brake"] = 0.0
+        self.program["decal"] = 0
+        self.program["paintColor"] = (241 / 255, 105 / 255, 40 / 255)
 
         f = Vector2(math.cos(heading), math.sin(heading))
         s = Vector2(-f.y, f.x)
@@ -759,29 +882,56 @@ class Renderer:
                     (*pos, style.radius + 0.32),
                     heading + steer,
                     0,
-                    car.wheel_phase,
+                    car.wheel_angles[2 * (axle > 0) + (sign > 0)],
                 )
         # Persistent damage masks and brake lamps are actual car-space geometry.
+
+    def measured_pass(self, name, draw):
+        if not self.profile_next or not self.timer_queries_available:
+            draw()
+            return
+        try:
+            query = self.ctx.query(time=True)
+        except moderngl.Error:
+            self.timer_queries_available = False
+            draw()
+            return
+        with query:
+            draw()
+        self.queries.append((name, query))
+
+    def collect_timings(self):
+        # Timer query collection can synchronize. Only explicit diagnostic samples use it.
+        results = {}
+        for name, query in self.queries:
+            results[name] = results.get(name, 0.0) + query.elapsed / 1_000_000
+        self.queries.clear()
+        return results
 
     def drive(
         self, rect, camera, car, gate, vehicles, effects, settings, rear=False, showcase=None
     ):
+        begin = time.perf_counter()
         self.cache_scene(camera.street)
         output = self.region(rect)
-        scale = (0.72, 1.0, 0.89)[settings.quality]
-        size = tuple(max(1, round(v * scale)) for v in output[2:])
-        if not self.target or size != self.target.size:
-            self.free_target()
-            image = self.ctx.texture(size, 4)
-            image.repeat_x = image.repeat_y = False
-            self.target = self.ctx.framebuffer([image], self.ctx.depth_renderbuffer(size))
+        settings.validate()
+        size = output[2:]
+        self.select_target(size)
+        self.last_passes = {
+            "high": False,
+            "shadow": False,
+            "reflection": False,
+            "antialias": False,
+            "effects": False,
+        }
         f = Vector2(math.cos(camera.heading), math.sin(camera.heading))
         if rear:
             eye = car.position + f * 32
             f = -f
             height = 24
         else:
-            distance, height = (58, 17.7) if camera.mode == 2 else (100, 38)
+            distance, height = (60, 15.7) if camera.mode == 2 else (86, 27)
+            height += 0.15 * camera.lag
             # Reduce chase reach when the proposed eye lies beyond a road edge.
             eye = car.position - f * (distance + camera.lag) + Vector2(-f.y, f.x) * camera.offset
             for _ in range(5):
@@ -795,7 +945,7 @@ class Renderer:
             f = f.rotate_rad(showcase)
             eye = car.position - f * 49
             height = 14.0
-        elif effects and effects.shake and settings.quality:
+        elif effects and effects.shake:
             height += min(1.25, effects.shake * 5.0) * math.sin(143 * effects.shake)
         night = settings.lighting
         wet = settings.rain
@@ -814,7 +964,9 @@ class Renderer:
             rect,
             (*eye, height),
             tuple(f),
-            0.14 if showcase is not None else 0.125,
+            0.14
+            if showcase is not None
+            else (0.102 if camera.mode == 2 else 0.161) - 0.003 * camera.lag,
             lens,
             night,
             wet,
@@ -824,7 +976,7 @@ class Renderer:
         )
         self.atlas.use(1)
         p = self.program
-        p["quality"] = settings.quality
+        p["quality"] = HIGH
         nearest = sorted(self.poles, key=car.position.distance_squared_to)[:6] if night else []
         p["poles"] = [tuple(v) for v in nearest] + [(1e4, 1e4)] * (6 - len(nearest))
 
@@ -832,60 +984,92 @@ class Renderer:
             p["passID"] = pass_id
             p["origin"] = (0, 0, 0)
             p["yaw"] = p["roll"] = p["spin"] = p["dive"] = 0.0
-            self.scene.draw(eye, f, settings.quality, pass_id == 1)
+            self.scene.draw(
+                car.position if pass_id == 1 else eye, f, HIGH, pass_id == 1, pass_id == 2
+            )
             for other in vehicles:
-                if (
-                    other.position.distance_squared_to(car.position)
-                    < (540 if settings.quality == 0 else 850) ** 2
-                ):
+                if other.position.distance_squared_to(car.position) < 850**2:
                     delta = other.position - eye
-                    if pass_id == 1 and delta.length_squared() > 490**2:
+                    if pass_id == 1 and other.position.distance_squared_to(car.position) > 540**2:
                         continue
                     if pass_id != 1 and (
                         delta.dot(f) < -32
                         or abs(delta.cross(f)) > max(0.0, delta.dot(f)) * 1.7 + 30
                     ):
                         continue
-                    self.car(
-                        other, delta.length_squared() > (260 if settings.quality == 0 else 445) ** 2
-                    )
+                    self.car(other)
             if not rear:
                 self.car(car)
 
         viewport = (0, 0, *size)
-        if settings.quality:
-            self.ctx.scissor = None
-            if not night:
+        self.ctx.scissor = None
+        if not night:
+            # Exact equality only: never use an out-of-date caster map.
+            def pose(obj):
+                return (
+                    tuple(obj.position),
+                    obj.heading,
+                    obj.wheel_angles,
+                    obj.body_roll,
+                    obj.body_pitch,
+                    obj.heave,
+                    obj.steer_angle,
+                    obj.appearance,
+                    obj.damage.front,
+                    obj.damage.rear,
+                    obj.damage.left,
+                    obj.damage.right,
+                    obj.lateral_accel,
+                    obj.longitudinal_accel,
+                )
+
+            shadow_key = (
+                self.scene,
+                tuple(car.position),
+                rear,
+                pose(car),
+                tuple(pose(obj) for obj in vehicles),
+            )
+            if shadow_key != self.shadow_key:
                 self.blank_depth.use(2)
                 self.light.use()
                 self.ctx.clear(depth=1)
-                draw_world(1)
-                self.depth.use(2)
-                p["shadows"] = 1
-            if wet or (settings.quality == 1 and city in ("karachi_seafront", "canal_ring")):
-                self.grain.use(3)
-                self.reflection_fb.use()
-                factor = 1.0 if settings.quality == 1 and wet else 0.5
-                p["mirrorScale"] = factor
-                self.ctx.viewport = (0, 0, int(640 * factor), int(360 * factor))
-                self.ctx.clear(*sky)
-                draw_world(2)
-                self.reflected.use(3)
-                p["mirrors"] = 1
-            self.target.use()
-            self.ctx.viewport = viewport
-            self.ctx.scissor = viewport
-        draw_world(0)
-        self.effects(effects, car, gate, wet, settings.quality)
+                self.measured_pass("shadow", lambda: draw_world(1))
+                self.shadow_key = shadow_key
+            self.depth.use(2)
+            p["shadows"] = 1
+            self.last_passes["shadow"] = True
+        if wet or city in ("karachi_seafront", "canal_ring"):
+            self.grain.use(3)
+            self.reflection_fb.use()
+            factor = 1.0 if wet else 0.5
+            p["mirrorScale"] = factor
+            self.ctx.viewport = (0, 0, int(640 * factor), int(360 * factor))
+            self.ctx.clear(*sky)
+            self.measured_pass("reflection", lambda: draw_world(2))
+            self.reflected.use(3)
+            p["mirrors"] = 1
+            self.last_passes["reflection"] = True
+        self.target.use()
+        self.ctx.viewport = viewport
+        self.ctx.scissor = viewport
+        self.measured_pass("scene", lambda: draw_world(0))
+        self.last_passes["high"] = self.target.size == output[2:]
+        self.measured_pass("effects", lambda: self.effects(effects, car, gate, wet))
+        self.last_passes["effects"] = True
         self.ctx.screen.use()
         self.ctx.disable(moderngl.DEPTH_TEST)
         self.ctx.viewport = self.ctx.scissor = output
         self.target.color_attachments[0].use(0)
         self.post["image"] = 0
-        self.post["quality"] = settings.quality
-        self.post_quad.render(moderngl.TRIANGLE_STRIP)
+        self.post["quality"] = HIGH
+        self.measured_pass("resolve", lambda: self.post_quad.render(moderngl.TRIANGLE_STRIP))
 
-    def effects(self, effects, car, gate, wet, quality):
+        self.last_passes["antialias"] = True
+        self.frame_views.append((self.target.size, self.last_passes))
+        self.submission_ms += (time.perf_counter() - begin) * 1000
+
+    def effects(self, effects, car, gate, wet):
         mesh = Mesh()
         if gate is not None:
             s = Vector2(-gate.direction.y, gate.direction.x)
@@ -896,17 +1080,31 @@ class Renderer:
             f = gate.direction * 1.1
             mesh.plane([a - f, b - f, b + f, a + f], (197, 140, 69), 0.6, 4)
         if effects:
-            for p, h in list(effects.marks)[
-                -(60 if quality == 0 else 120 if quality == 2 else 180) :
-            ]:
-                f = Vector2(math.cos(h), math.sin(h))
-                s = Vector2(-f.y, f.x)
-                mesh.plane(
-                    [p - s * 0.8, p + s * 0.8, p - f * 6 + s * 0.8, p - f * 6 - s * 0.8],
-                    (34, 36, 36),
-                    0.63,
-                    5,
-                )
+            if effects.marks:
+                stream = self.mark_cache.pop(effects, None)
+                if stream is None and len(self.mark_cache) >= 2:
+                    self.mark_cache.popitem(last=False)[1][1].release()
+                previous, buffer = stream or (None, Dynamic(self.ctx, self.program))
+                self.program["origin"] = (0, 0, 0)
+                self.program["yaw"] = self.program["roll"] = self.program["spin"] = self.program[
+                    "dive"
+                ] = 0.0
+                # A new pair of skid marks is appended only on an emission tick.
+                if previous is effects.marks[-1]:
+                    buffer.vao.render(vertices=buffer.length)
+                else:
+                    skids = Mesh()
+                    for p, h in list(effects.marks)[-180:]:
+                        f = Vector2(math.cos(h), math.sin(h))
+                        s = Vector2(-f.y, f.x)
+                        skids.plane(
+                            [p - s * 0.8, p + s * 0.8, p - f * 6 + s * 0.8, p - f * 6 - s * 0.8],
+                            (34, 36, 36),
+                            0.63,
+                            5,
+                        )
+                    buffer.draw(skids)
+                self.mark_cache[effects] = (effects.marks[-1], buffer)
             for piece in effects.debris:
                 p = piece.position
                 mesh.box(p.x, p.y, 2 + piece.age * 8, 1.3, 1.1, 1, (208, 148, 73), 4)
@@ -922,28 +1120,12 @@ class Renderer:
                     ((-1, -1), (1, -1), (1, 1), (-1, 1)),
                 )
         if wet and car.speed_kmh > 15:
-            f = Vector2(math.cos(car.heading), math.sin(car.heading))
-            s = Vector2(-f.y, f.x)
-            for i in range(18 if quality == 0 else 42 if quality == 2 else 84):
-                age = (i * 0.618 + car.wheel_phase / math.tau * 0.25) % 1
-                p = (
-                    car.position
-                    - f * (15 + age * 21)
-                    + s * ((-1 if i % 2 else 1) * (7 + age * 9 + math.sin(i * 43) * 2.3))
-                )
-                z = 1 + age * (3 + 2 * math.sin(i * 17))
-                r = 1.2 + age * 2.4
-                mesh.face(
-                    [
-                        (*(p - s * r), z - r),
-                        (*(p + s * r), z - r),
-                        (*(p + s * r), z + r),
-                        (*(p - s * r), z + r),
-                    ],
-                    (176, 189, 195),
-                    13,
-                    ((-1, -1), (1, -1), (1, 1), (-1, 1)),
-                )
+            self.ctx.enable(moderngl.BLEND)
+            self.ctx.fbo.depth_mask = False
+            self.program["sprayPhase"] = car.wheel_phase / math.tau
+            self.draw_mesh(self.spray, (*car.position, 0.0), car.heading)
+            self.ctx.fbo.depth_mask = True
+            self.ctx.disable(moderngl.BLEND)
         if mesh.indices:
             p = self.program
             p["origin"] = (0, 0, 0)
@@ -981,14 +1163,30 @@ class Renderer:
         self.ctx.disable(moderngl.DEPTH_TEST)
         self.ctx.enable(moderngl.BLEND)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-        self.ui.write(pygame.image.tobytes(canvas, "RGBA", True))
+        # SDL's 32-bit canvas is contiguous. Flip in the overlay shader and
+        # swizzle at sampling time instead of allocating and converting 3.5 MB.
+        self.ui.write(canvas.get_view("1"))
         self.ui.use(0)
         self.overlay_program["image"] = 0
-        self.overlay.render(moderngl.TRIANGLE_STRIP)
+        self.measured_pass("overlay", lambda: self.overlay.render(moderngl.TRIANGLE_STRIP))
         self.ctx.disable(moderngl.BLEND)
+        error = self.ctx.error
+        if error != "GL_NO_ERROR":
+            raise GraphicsContextError(f"OpenGL draw failed: {error}")
 
     def capture(self):
-        # Explicit QA capture only. Read before the swap where possible.
-        size = self.ctx.screen.size
-        data = self.ctx.screen.read(components=3, alignment=1)
-        return pygame.image.frombytes(data, size, "RGB", True)
+        # Explicit QA capture only. Blit the composed frame to an ordinary color
+        # attachment before readback; default framebuffer read formats vary by driver.
+        size = self.screen_size
+        texture = self.ctx.texture(size, 4)
+        framebuffer = self.ctx.framebuffer([texture])
+        try:
+            self.ctx.copy_framebuffer(framebuffer, self.ctx.screen)
+            data = framebuffer.read(components=3, alignment=1)
+            error = self.ctx.error
+            if error != "GL_NO_ERROR":
+                raise GraphicsContextError(f"OpenGL diagnostic capture failed: {error}")
+            return pygame.image.frombytes(data, size, "RGB", True)
+        finally:
+            framebuffer.release()
+            texture.release()

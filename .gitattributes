@@ -1,0 +1,5 @@
+# Windows checkouts must preserve the bytes hashed in the release manifest.
+/assets/** -text
+/data/** -text
+*.py text eol=lf
+*.ps1 text eol=lf

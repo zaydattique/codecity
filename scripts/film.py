@@ -10,6 +10,7 @@ from pathlib import Path
 import pygame
 from verify_upgrade import Settings, check, game_for, start
 
+from gullyshift.config import HIGH
 from gullyshift.garage import Build
 from gullyshift.physics import Input
 from gullyshift.session import Driver
@@ -17,7 +18,7 @@ from gullyshift.session import Driver
 FPS = 24
 
 
-def film(g, out, folder, demo):
+def film(g, out, folder, demo, stride=1):
     raw = folder / "mix.s16"
     silent = folder / "video.mp4"
     encoder = subprocess.Popen(
@@ -33,7 +34,7 @@ def film(g, out, folder, demo):
             "-s",
             "960x540",
             "-r",
-            "24",
+            str(FPS // stride),
             "-i",
             "-",
             "-an",
@@ -59,9 +60,10 @@ def film(g, out, folder, demo):
         nonlocal distance, frame
         before = g.car.position.copy()
         g.update(1 / FPS, ctrl)
-        g.draw(capture=True)
-        check(g, "opengl")
-        encoder.stdin.write(pygame.image.tobytes(g.capture_surface(), "RGB"))
+        if frame % stride == 0:
+            g.draw(capture=True)
+            check(g, "opengl")
+            encoder.stdin.write(pygame.image.tobytes(g.capture_surface(), "RGB"))
         car = g.car
         distance += car.position.distance_to(before) * 0.1
         trace.writerow(
@@ -98,20 +100,25 @@ def film(g, out, folder, demo):
             g.audio.capture = stream.write
             if demo == "cities":
                 cities(g, advance)
-            elif demo == "recovery":
+            elif demo in ("recovery", "scrape"):
                 driver = start(g, "canal_ring")
                 sliding_frames = 0
-                for i in range(12 * FPS):
+                for i in range((8 if demo == "scrape" else 12) * FPS):
                     t = i / FPS
                     ctrl = driver.drive_input(g.track, [], 1 / FPS)
                     if t < 3.25:
                         ctrl = Input(throttle=1, nitro=True)
                     elif t < 3.65:
-                        ctrl = Input(throttle=0.65, steer=0.47, handbrake=True)
+                        ctrl = Input(
+                            throttle=0.65, steer=-0.47 if demo == "scrape" else 0.47, handbrake=True
+                        )
                     advance(ctrl)
                     if t >= 3.65 and g.car.sliding:
                         sliding_frames += 1
-                if g.car.damage.condition < 100 or sliding_frames < FPS or g.car.sliding:
+                if demo == "scrape":
+                    if not g.car.damage.scratches or g.race.dnf:
+                        raise RuntimeError("Expected live side contact")
+                elif g.car.damage.condition < 100 or sliding_frames < FPS or g.car.sliding:
                     raise RuntimeError("Expected clean slide and recovery")
             elif demo:
                 tour(g, advance)
@@ -243,15 +250,24 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--recovery", action="store_true")
     modes.add_argument("--demo", action="store_true")
+    modes.add_argument("--scrape", action="store_true")
     modes.add_argument("--cities", action="store_true")
+    parser.add_argument("--stride", choices=(1, 2, 3), type=int, default=1)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        game = game_for(Path(tmp) / "settings.json", "opengl", Settings(1, 1, 83))
+        game = game_for(Path(tmp) / "settings.json", "opengl", Settings(1, HIGH, 83))
         film(
             game,
             args.out,
             Path(tmp),
-            "recovery" if args.recovery else "cities" if args.cities else args.demo,
+            "scrape"
+            if args.scrape
+            else "recovery"
+            if args.recovery
+            else "cities"
+            if args.cities
+            else args.demo,
+            args.stride,
         )
         game.gpu.release()
         pygame.quit()

@@ -13,3 +13,11 @@ Press Esc to exit the demonstration. Demo progress is temporary.
 
 Check SHA256SUMS.txt against the executable before running it.
 The bundled Barlow Condensed font is licensed under OFL.txt.
+
+Hardware OpenGL 3.3 core is mandatory. High only, default 1280 x 720, with
+native 960 x 540 available. F11 toggles full screen; Settings > Graphics
+displays renderer and build information. If unable to initialize, update
+the GPU vendor driver and select the hardware adapter. Error details are
+saved at %LOCALAPPDATA%\GullyShift\graphics.log.
+Run GullyShift.exe --diagnostic-report live-diagnostic.json for normal
+keyboard-play measurements on exit. Package checks do not validate GPU graphics.
