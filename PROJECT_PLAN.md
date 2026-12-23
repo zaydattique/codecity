@@ -67,3 +67,7 @@ Implement one phase/checkpoint per tested PR unless the owner explicitly request
 Phase 9 implements the six core vehicle checkpoints. See [roster evidence](docs/PHASE9_ROSTER.md) for measured handling and remaining human checks. Optional 9G is deferred.
 
 Phase 10 implements four closed city circuits with distinct scenery and route layouts. Murree uses a flat physics surface with visual hills. See [city verification](docs/PHASE10_CITIES.md) for automated checks and native acceptance limits. Phase 11 adds local career medals, atomic reward receipts, a city event selector and circuit difficulty. See [career verification](docs/PHASE11_CAREER.md). Phase 12 guided Studio functionality is implemented and regression checked. Human 60–90 second workflow timing remains open. Phase 13 candidate includes packaging and real native offscreen evidence; the reference-level visual target, physical GPU performance, Windows executable and laptop acceptance remain open. See [release candidate verification](docs/PHASE12_13_RELEASE.md). Neither phase is signed off as complete.
+
+## After PR 25
+
+The [road test](docs/ROAD_TEST.md) records the integrated body packs, materials, lighting, camera, sound, Studio, offline wheel installation and measured frame times. Acceptance remains open. The new scenes still need better vehicle and building detail, less repetitive foliage and improved rendering cost. Retain 60 FPS with p95 at most 20 ms at 720p and 30 FPS split-screen. Validate on Windows hardware with physical audio and input, including timed Studio use.

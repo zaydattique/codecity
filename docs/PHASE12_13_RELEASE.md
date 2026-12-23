@@ -1,4 +1,6 @@
-# Phase 12–13 release candidate
+# PR 25 baseline for Phases 12 and 13
+
+For the subsequent implementation, captures, audible gameplay export and new measurements see the [road test](ROAD_TEST.md). The figures and limitations below describe the earlier build at e080952.
 
 **Acceptance: open.** This is a tested incremental candidate, not a claim of reference-level production quality. All captures are from the actual game; no private comparison material is distributed.
 

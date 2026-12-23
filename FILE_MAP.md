@@ -132,3 +132,11 @@
 - `scripts/verify_upgrade.py`: matched uncapped render/update benchmarks and real native moving capture.
 - `tests/test_upgrade.py`: mesh integrity, signed wheel rotation, theme validation, draft recovery and invalid segment checks.
 - `docs/PHASE12_13_RELEASE.md` and `docs/release-qa/`: actual implementation and QA evidence; large captures are delivered separately, not checked into source.
+
+## Post-PR 25 rendering and verification
+
+- src/gullyshift/coachwork.py and vehicle_geometry.py define the six body sections and trim. meshpack.py reads the baked assets/body-*.gsm files. scripts/bake.py rebuilds the bodies and assets/aggregate.rgba.
+- src/gullyshift/avenue.py places street architecture and vegetation. materials.py contains the road map generator, light, shadow, mirror and presentation shaders. gl_renderer.py owns the buffers and render passes. scripts/lettering.py builds assets/directions.png.
+- src/gullyshift/audio.py feeds both SDL and the capture stream. scripts/film.py records simulated time and driver traces. scripts/proof.py captures the actual game and exercises Studio. scripts/verify_career.py checks wallet persistence and captures both sides of a purchase.
+- scripts/offline_windows.py and scripts/Install-and-run.ps1 package and launch a local wheel set. scripts/laptop.py measures four live driving scenarios. tests/test_materials.py covers rendering data, driving and sound.
+- docs/ROAD_TEST.md and docs/road-test/ contain the post-PR 25 measurements and images.

@@ -26,3 +26,5 @@ Build an offline Python arcade racer for Windows. Follow the phase acceptance cr
 - Treat driving quality, audio, car identity and native frame times as acceptance, not just unit tests. Preserve the existing release and migrate saves without resetting balances, unlocks, records or custom tracks. Each car and city checkpoint requires its own measured validation.
 - Keep licensed asset/source register current. Use only verified, redistributable assets or original work; no ripped files. Do not treat educational use as blanket permission. Record only actual completed work in PROJECT_HISTORY.md; never publish private reference recordings.
 - Follow the requested phase and its acceptance gate. Stop before the next phase. Do not claim implementation or hardware validation from a design document.
+
+For changes to the authored vehicle sections or the aggregate map, rebuild with scripts/bake.py and update docs/ASSET_REGISTER.md. See docs/ROAD_TEST.md for the capture and timing workflows. Keep recorded simulation cadence separate from observed frame times.
