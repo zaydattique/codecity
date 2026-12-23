@@ -207,6 +207,8 @@ class WorldMesh:
 class WorldBatch:
     def __init__(self, cells):
         self.cells = cells
+        if None in cells:
+            cells[None] = cells.pop(None)
 
     def release(self):
         if self.plants:
@@ -217,6 +219,8 @@ class WorldBatch:
     def draw(self, eye, forward, quality, shadow=False):
         eye = Vector2(eye)
         forward = Vector2(forward)
+        # The large ground cell is completely occluded under the street.
+        # Submit it last to preserve early depth rejection on opaque fragments.
         for key, mesh in self.cells.items():
             if key is not None:
                 rel = Vector2((key[0] + 0.5) * 320, (key[1] + 0.5) * 320) - eye
@@ -557,6 +561,7 @@ class Renderer:
         self.street = None
         self.atlas = None
         self.cars = {}
+        self.reduced = {}
         self.wheels = {}
         stage = Mesh()
         stage.plane(
@@ -586,7 +591,7 @@ class Renderer:
         if self.scene:
             self.scene.release()
             self.atlas.release()
-        for mesh in (*self.cars.values(), *self.wheels.values()):
+        for mesh in (*self.cars.values(), *self.reduced.values(), *self.wheels.values()):
             mesh.release()
         self.stage.release()
         self.dynamic.release()
@@ -701,12 +706,26 @@ class Renderer:
                 self.poles.append(q)
         self.street = street
 
-    def car(self, car):
+    def car(self, car, distant=False):
         appearance = car.appearance
-        if appearance not in self.cars:
-            if len(self.cars) >= 48:
-                self.cars.pop(next(iter(self.cars))).release()
-            self.cars[appearance] = vehicle_body(appearance).upload(self.ctx, self.program)
+        cache = self.reduced if distant else self.cars
+        if appearance not in cache:
+            if len(cache) >= 24:
+                cache.pop(next(iter(cache))).release()
+            geom = vehicle_body(appearance)
+            if distant:
+                # Omit small trim, dash, head restraints and underbody at distance.
+                idx = geom.indices
+                geom.indices = array(
+                    "I",
+                    (
+                        j
+                        for start in range(0, len(idx), 3)
+                        if geom.vertices[idx[start] * 12 + 11] in (2, 4, 7)
+                        for j in idx[start : start + 3]
+                    ),
+                )
+            cache[appearance] = geom.upload(self.ctx, self.program)
         key = (appearance.body, appearance.wheels)
         style = DIMENSIONS[appearance.body]
         if key not in self.wheels:
@@ -724,7 +743,7 @@ class Renderer:
         self.program["brake"] = float(car.braking)
         self.ctx.enable(moderngl.BLEND)
         self.ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-        self.draw_mesh(self.cars[appearance], (x, y, 0.32), heading, roll, dive=dive)
+        self.draw_mesh(cache[appearance], (x, y, 0.32), heading, roll, dive=dive)
         self.ctx.disable(moderngl.BLEND)
         self.program["damage"] = (0, 0, 0, 0)
         self.program["brake"] = 0.0
@@ -819,7 +838,17 @@ class Renderer:
                     other.position.distance_squared_to(car.position)
                     < (540 if settings.quality == 0 else 850) ** 2
                 ):
-                    self.car(other)
+                    delta = other.position - eye
+                    if pass_id == 1 and delta.length_squared() > 490**2:
+                        continue
+                    if pass_id != 1 and (
+                        delta.dot(f) < -32
+                        or abs(delta.cross(f)) > max(0.0, delta.dot(f)) * 1.7 + 30
+                    ):
+                        continue
+                    self.car(
+                        other, delta.length_squared() > (260 if settings.quality == 0 else 445) ** 2
+                    )
             if not rear:
                 self.car(car)
 
@@ -836,7 +865,8 @@ class Renderer:
             if wet or (settings.quality == 1 and city in ("karachi_seafront", "canal_ring")):
                 self.grain.use(3)
                 self.reflection_fb.use()
-                factor = 1.0 if settings.quality == 1 else 0.5
+                factor = 1.0 if settings.quality == 1 and wet else 0.5
+                p["mirrorScale"] = factor
                 self.ctx.viewport = (0, 0, int(640 * factor), int(360 * factor))
                 self.ctx.clear(*sky)
                 draw_world(2)

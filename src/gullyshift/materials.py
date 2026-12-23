@@ -56,6 +56,7 @@ void main(){
     vec3 rel=world-player;
     lightSpace=vec3((rel.xy+vec2(.611111,.875)*rel.z)/340.,-rel.z/320.);
     if(passID==1){gl_Position=vec4(lightSpace,1.);return;}
+    if(passID==2 && (kind==1. || kind==9.)){gl_Position=vec4(2.,0.,0.,1.);return;}
     vec3 r=world-eye;
     if(passID==2) r.z=.64-world.z-eye.z;
     float z=dot(r.xy,heading);
@@ -70,7 +71,7 @@ FRAGMENT = """
 #version 330
 uniform vec3 eye, sky, sun, player;
 uniform vec2 beam;
-uniform float night, wet, brake;
+uniform float night, wet, brake, mirrorScale;
 uniform int passID, quality, shadows, mirrors, indoors;
 uniform vec4 view, damage;
 uniform sampler2D grain, atlas, reflection;
@@ -126,6 +127,12 @@ void main(){
  if(passID==2 && world.z<.56)discard;
  if(m==13){frag=vec4(base,.17*(1.-smoothstep(.1,1.,dot(tex,tex))));return;}
  if(m==5){frag=vec4(base,1.);return;}
+ if(m==10){
+    float fog=1.-exp(-max(0.,distance(eye,world)-90.)*mix(.00128,.00249,wet));
+    vec3 leaf=base*mix(vec3(.56,.66,.74)+vec3(.47,.34,.14)*shadow(),vec3(.26,.32,.41),night);
+    frag=vec4(mix(leaf,sky,fog),1.);
+    return;
+ }
  vec3 N=normalize(normal);
  vec3 V=normalize(eye-world);
  if(dot(N,V)<0.) N=-N;
@@ -161,6 +168,16 @@ void main(){
     base*=.73+.35*texture(grain,world.xy/42.+world.z/29.).a;
  }
  vec3 albedo=linearize(base);
+ if(quality==0 && !coated && !road && m==0){
+    float light=max(0.,dot(N,L));
+    vec3 c=base*mix(vec3(.56,.63,.71)+vec3(.53,.44,.28)*light,vec3(.25,.33,.46),night);
+    if(night>.5){
+        for(int i=0;i<3;i++)
+            c+=base*vec3(.67,.42,.23)*(1.-smoothstep(0.,95.,length(world.xy-poles[i])));
+    }
+    frag=vec4(mix(c,sky,smoothstep(90.,1150.,dist)),1.);
+    return;
+ }
  vec3 H=normalize(L+V);
  float nv=max(.01,dot(N,V)),nl=sat(dot(N,L)),nh=sat(dot(N,H));
  float a2=pow(rough,4.);
@@ -171,7 +188,7 @@ void main(){
  vec3 F0=mix(vec3(.04),albedo,metal);
  vec3 F=F0+(1.-F0)*pow(1.-sat(dot(V,H)),5.);
  float vis=shadow();
- if(m==10){nl=.64;}
+
  float day=(1.-night)*(1.-wet*.62);
  vec3 direct=vec3(1.39,1.12,.84)*day;
  vec3 ambient=mix(vec3(.23,.29,.37),vec3(.128,.174,.265),night);
@@ -198,7 +215,7 @@ void main(){
     if(road){
         if(mirrors==1){
             vec2 uv=(gl_FragCoord.xy-view.xy)/view.zw;
-            env=mix(env,linearize(texture(reflection,clamp(uv+ripple*.23,.004,.996)*(quality==2?.5:1.)).rgb),.91);
+            env=mix(env,linearize(texture(reflection,clamp(uv+ripple*.23,.004,.996)*mirrorScale).rgb),.91);
         }
         col=mix(col,env,puddle*(.33+.58*rim));
         col+=vec3(.32,.004,.002)*wet*(1.-smoothstep(0.,6.,abs(s-6.)))

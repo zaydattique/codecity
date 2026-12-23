@@ -98,3 +98,18 @@ def test_spring_wrap_and_recovery():
     for _ in range(200):
         camera.follow(car, STEP)
     assert camera.spread < 0.001 and abs(camera.offset) < 0.001
+
+
+def test_recording_clock_across_results(tmp_path):
+    from gullyshift.app import Game
+
+    pygame.display.init()
+    pygame.font.init()
+    g = Game(Settings(1, 0, 55), tmp_path / "settings.json")
+    blocks = []
+    g.audio.capture = blocks.append
+    g.screen = "results"
+    for _ in range(24):
+        g.update(1 / 24, Input())
+    assert len(b"".join(blocks)) == g.audio.rate * 2
+    pygame.quit()

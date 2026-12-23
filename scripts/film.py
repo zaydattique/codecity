@@ -44,7 +44,7 @@ def film(g, out, folder, demo):
             "-preset",
             "veryfast",
             "-crf",
-            "18",
+            "21",
             "-pix_fmt",
             "yuv420p",
             str(silent),
@@ -121,6 +121,8 @@ def film(g, out, folder, demo):
         encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError("video encoder")
+    if abs(raw.stat().st_size // 2 - frame * g.audio.rate / FPS) > 1:
+        raise RuntimeError("PCM clock drift")
     subprocess.run(
         [
             "ffmpeg",

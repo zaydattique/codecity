@@ -480,14 +480,15 @@ class Game:
             (1048, 97),
         )
         self.route_map(c)
-        if self.race.drift.total or self.session.mode == "drift":
+        if self.race.drift.chain or self.session.mode == "drift":
+            pygame.draw.polygon(c, d.CHARCOAL, [(24, 103), (423, 103), (407, 149), (24, 149)])
             self.label(
                 f"DRIFT  {int(self.race.drift.chain * self.race.drift.multiplier)}   "
                 f"x{self.race.drift.multiplier}   BANK {self.race.drift.banked}   "
                 f"{math.degrees(self.car.slip_angle):.0f}°",
                 32,
                 d.ORANGE,
-                (36, 164),
+                (36, 108),
             )
         if self.rear:
             self.label("Rear", 22, d.WHITE, (1248, 669), "topright")
@@ -1048,7 +1049,9 @@ class Game:
             self.garage.angle += (int(keys[pygame.K_e]) - int(keys[pygame.K_q]) or 0.21) * elapsed
         if self.screen != "drive":
             self.accumulator = 0
-            self.audio.update_game([], False)
+            self.audio.update_game(
+                [self.car] if self.screen == "results" and self.race.dnf else [], False, dt=elapsed
+            )
             return
         controls2 = controls2 or Input()
         local = self.session.mode == "local"

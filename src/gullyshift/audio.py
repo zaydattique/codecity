@@ -155,7 +155,11 @@ class Audio:
         scrape = max((c.scrape_event for c in players), default=0)
         for car in players:
             car.impact_event = car.scrape_event = 0.0
-        if not active and impact < 1.5 and not (players and self.crash > 0.002):
+        if (
+            not active
+            and impact < 1.5
+            and not (any(car.damage.totaled for car in players) and self.crash > 0.002)
+        ):
             if not self.idle:
                 for channel in self.channels[:2]:
                     channel.stop()
