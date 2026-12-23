@@ -5,7 +5,6 @@ import os
 import tempfile
 from pathlib import Path
 
-os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame
@@ -56,9 +55,9 @@ def main():
                         raise RuntimeError(f"Capture failed while driving {track.id}")
                 else:
                     raise RuntimeError(f"Capture timed out on {track.id}")
-                game.draw()
+                game.draw(capture=True)
                 pygame.image.save(
-                    game.canvas,
+                    game.capture_surface(),
                     args.directory / f"{track.id}{'-night-rain' if args.night_rain else ''}.png",
                 )
     finally:

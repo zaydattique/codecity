@@ -5,7 +5,6 @@ import os
 import tempfile
 from pathlib import Path
 
-os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame
@@ -44,9 +43,9 @@ def main():
             game.rear = args.rear
             game.race.countdown = 0
             game.race.elapsed = 2
-            game.draw()
+            game.draw(capture=True)
             args.output.parent.mkdir(parents=True, exist_ok=True)
-            pygame.image.save(game.canvas, args.output)
+            pygame.image.save(game.capture_surface(), args.output)
     finally:
         pygame.quit()
 

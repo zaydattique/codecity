@@ -11,7 +11,7 @@ from gullyshift.gl_renderer import Mesh, vehicle_body
 from gullyshift.materials import asphalt
 from gullyshift.meshpack import HEADER, decode, encode
 from gullyshift.physics import STEP, Car, Input
-from gullyshift.render import Camera, Street
+from gullyshift.render import Camera, SceneStreet
 from gullyshift.resources import resource_root
 from gullyshift.track import load_track
 from gullyshift.vehicle import VEHICLES
@@ -30,6 +30,10 @@ def test_baked_geometry_and_driveline(spec):
         abs(math.hypot(*m.vertices[i : i + 3]) - 1) < 0.001 for i in range(3, len(m.vertices), 12)
     )
     assert vehicle_body(Appearance(body=spec.body, paint=1)).vertices != m.vertices
+    for decal in (1, 2):
+        variant = vehicle_body(Appearance(body=spec.body, decal=decal))
+        assert variant.vertices == m.vertices
+        assert variant.indices == m.indices
     v = VEHICLES[spec.id]
     assert DIMENSIONS[spec.body].wheelbase == pytest.approx(v.wheelbase * 10)
     assert DIMENSIONS[spec.body].radius == pytest.approx(v.wheel_radius * 10)
@@ -84,7 +88,7 @@ def test_spring_wrap_and_recovery():
     pygame.display.set_mode((960, 540))
     track = load_track()
     car = Car.at_start(track)
-    camera = Camera(Street(track, 0), car)
+    camera = Camera(SceneStreet(track, 1), car)
     camera.heading = math.pi - 0.02
     car.heading = -math.pi + 0.02
     car.velocity = pygame.Vector2(520, 0)
@@ -105,7 +109,7 @@ def test_recording_clock_across_results(tmp_path):
 
     pygame.display.init()
     pygame.font.init()
-    g = Game(Settings(1, 0, 55), tmp_path / "settings.json")
+    g = Game(Settings(1, 1, 55), tmp_path / "settings.json")
     blocks = []
     g.audio.capture = blocks.append
     g.screen = "results"

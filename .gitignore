@@ -25,3 +25,5 @@ events.json
 release-install-check.json
 
 /captures/
+
+/data/build-info.json

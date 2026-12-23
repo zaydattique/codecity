@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import platform
 import statistics
 import tempfile
@@ -18,8 +17,7 @@ def main():
     if args.frames < 30:
         parser.error("--frames must be at least 30")
     if args.headless:
-        os.environ["SDL_VIDEODRIVER"] = "dummy"
-        os.environ["SDL_AUDIODRIVER"] = "dummy"
+        parser.error("This benchmark requires a hardware OpenGL window")
 
     import pygame
     from pygame import Vector2
@@ -37,7 +35,8 @@ def main():
     try:
         for resolution in (0, 1):
             game = Game(
-                Settings(resolution, 1, 0), Path(temporary.name) / str(resolution) / "settings.json"
+                Settings(resolution, volume=0),
+                Path(temporary.name) / str(resolution) / "settings.json",
             )
             game.selected = 4
             game.activate()
@@ -83,6 +82,9 @@ def main():
                         "p95_ms": round(sorted(times)[round(0.95 * (len(times) - 1))], 3),
                     }
                 )
+            game.gpu.release()
+            pygame.display.quit()
+            pygame.display.init()
     finally:
         pygame.quit()
         temporary.cleanup()
@@ -92,7 +94,7 @@ def main():
                 "platform": platform.platform(),
                 "python": platform.python_version(),
                 "pygame": pygame.version.ver,
-                "video": "dummy" if args.headless else "window",
+                "video": "window",
                 "conditions": f"High quality, 26 markets, 60 warmup, {args.frames} frames",
                 "results": results,
             },

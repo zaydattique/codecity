@@ -25,7 +25,7 @@ in float kind;
 in vec4 instance;
 uniform vec3 eye, origin, player;
 uniform vec2 heading, lens;
-uniform float yaw, roll, pitch, spin, dive;
+uniform float yaw, roll, pitch, spin, dive, sprayPhase;
 uniform int passID;
 uniform vec4 damage;
 out vec3 local,world,normal,tint,lightSpace;
@@ -43,16 +43,26 @@ vec3 rotate(vec3 v) {
 void main(){
     local=p;
     vec3 q=p;
-    if(kind==10.) q=vec3(instance.xy,0.)+vec3(
+    if(kind==10. || kind==14. || kind==15.) q=vec3(instance.xy,0.)+vec3(
         mat2(cos(instance.w),sin(instance.w),-sin(instance.w),cos(instance.w))*p.xy,p.z)
         *instance.z;
+    if(kind==17.){
+        float age=fract(p.x*.618+sprayPhase);
+        float side=1.-2.*mod(p.x,2.);
+        float radius=1.2+age*2.4;
+        q=vec3(-15.-age*21.,side*(7.+age*9.+sin(p.x*43.)*2.3)+uv.x*radius,
+               1.+age*(3.+2.*sin(p.x*17.))+uv.y*radius);
+    }
+    vec3 surfaceNormal=n;
+    if(kind==14. || kind==15.)
+        surfaceNormal.xy=mat2(cos(instance.w),sin(instance.w),-sin(instance.w),cos(instance.w))*n.xy;
     float endHit=max(damage.x*smoothstep(5.,17.,p.x),damage.y*smoothstep(5.,17.,-p.x));
     float sideHit=max(damage.z*smoothstep(3.,8.,-p.y),damage.w*smoothstep(3.,8.,p.y));
     q.x*=1.-endHit*.21;
     q.y*=1.-sideHit*.22;
     q.z+=endHit*(.8+sin(p.y*1.55)*.88+sin(p.x*2.7)*.58)+sideHit*sin(p.x)*.52;
     world=origin+rotate(q);
-    normal=normalize(rotate(n)); tint=color; tex=uv; material=kind;
+    normal=normalize(rotate(surfaceNormal)); tint=color; tex=uv; material=kind;
     vec3 rel=world-player;
     lightSpace=vec3((rel.xy+vec2(.611111,.875)*rel.z)/340.,-rel.z/320.);
     if(passID==1){gl_Position=vec4(lightSpace,1.);return;}
@@ -70,6 +80,8 @@ void main(){
 FRAGMENT = """
 #version 330
 uniform vec3 eye, sky, sun, player;
+uniform vec3 paintColor, bodySize;
+uniform int decal;
 uniform vec2 beam;
 uniform float night, wet, brake, mirrorScale;
 uniform int passID, quality, shadows, mirrors, indoors;
@@ -118,6 +130,15 @@ vec3 environment(vec3 r){
 void main(){
  int m=int(material+.1);
  vec3 base=tint;
+ // Appearance changes use the same welded packed vertices and normals.
+ if(length(tint-vec3(241.,105.,40.)/255.)<.001){
+    base=paintColor;
+    vec3 q=local/bodySize;
+    if(m==2 && decal==1 && q.z>.78 && abs(normal.z)>.55 &&
+       abs(abs(q.y)-.185)<.035) base=vec3(.73,.75,.76);
+    if(m==2 && decal==2 && abs(normal.y)>.5 && abs(q.x)<.23 &&
+       abs(q.z-(.36-.42*q.x))<.033) base=vec3(.73,.75,.76);
+ }
  if(m==6||m==10){
     vec4 sampleColor=texture(atlas,tex);
     if(sampleColor.a<.4)discard;
@@ -125,7 +146,7 @@ void main(){
  }
  if(passID==1){frag=vec4(1.);return;}
  if(passID==2 && world.z<.56)discard;
- if(m==13){frag=vec4(base,.17*(1.-smoothstep(.1,1.,dot(tex,tex))));return;}
+ if(m==13||m==17){frag=vec4(base,.17*(1.-smoothstep(.1,1.,dot(tex,tex))));return;}
  if(m==5){frag=vec4(base,1.);return;}
  if(m==10){
     float fog=1.-exp(-max(0.,distance(eye,world)-90.)*mix(.00128,.00249,wet));
@@ -145,18 +166,23 @@ void main(){
  if(road){
     vec4 map=texture(grain,tex);
     float macro=texture(grain,tex*.063).a;
-    float patch=texture(grain,tex*.011).a;
-    puddle=m==9?1.:wet*smoothstep(.54,.85,.42*macro+.58*patch);
-    rough=mix(map.b,.12,puddle);
+    float puddleNoise=texture(grain,tex*.011).a;
+    puddle=m==9?1.:wet*smoothstep(.54,.85,.42*macro+.58*puddleNoise);
+    // Paired wheel paths and patch repairs follow the road's continuous UVs.
+    float laneDist=abs(fract(tex.y*1.32+.5)-.5);
+    float rut=1.-smoothstep(.035,.145,abs(laneDist-.23));
+    float repair=smoothstep(.815,.86,texture(grain,tex*vec2(.007,.012)).a+.028*map.a);
+    base*=1.-.115*rut-.17*repair;
+    rough=mix(map.b-.067*rut+.04*repair,.12,puddle);
     ao=map.a;
     ripple=(map.rg*2.-1.)*(.12-.08*puddle);
     vec3 tangent=normalize(dFdx(world)*dFdy(tex.y)-dFdy(world)*dFdx(tex.y));
     N=normalize(N+tangent*ripple.x+cross(N,tangent)*ripple.y);
-    base*=mix(.60,1.26,map.a)*(.78+.27*macro)*(.87+.16*patch)*(1.-.31*wet);
+    base*=mix(.60,1.26,map.a)*(.78+.27*macro)*(.87+.16*puddleNoise)*(1.-.31*wet);
  }else if(coated){
     rough=m==2?.235:.16;
     metal=m==8?.84:(m==2?.32:.04);
-    if(m==7)alpha=.86;
+    if(m==7)alpha=.73;
  }else if(m==11){
     vec2 brick=tex*vec2(.42,1.3);
     brick.x+=.5*mod(floor(brick.y),2.);
@@ -168,16 +194,6 @@ void main(){
     base*=.73+.35*texture(grain,world.xy/42.+world.z/29.).a;
  }
  vec3 albedo=linearize(base);
- if(quality==0 && !coated && !road && m==0){
-    float light=max(0.,dot(N,L));
-    vec3 c=base*mix(vec3(.56,.63,.71)+vec3(.53,.44,.28)*light,vec3(.25,.33,.46),night);
-    if(night>.5){
-        for(int i=0;i<3;i++)
-            c+=base*vec3(.67,.42,.23)*(1.-smoothstep(0.,95.,length(world.xy-poles[i])));
-    }
-    frag=vec4(mix(c,sky,smoothstep(90.,1150.,dist)),1.);
-    return;
- }
  vec3 H=normalize(L+V);
  float nv=max(.01,dot(N,V)),nl=sat(dot(N,L)),nh=sat(dot(N,H));
  float a2=pow(rough,4.);
@@ -223,7 +239,11 @@ void main(){
     }else{
         float weight=(m==2?.084:m==8?.51:m==7?.047:.38)+rim*.53;
         col=mix(col,env,min(.93,weight));
-        if(m==2) col+=vec3(.54,.62,.77)*pow(sat(1.-abs(r.z-.25)),24.)*.26;
+        if(m==2){
+            float stripLight=pow(sat(1.-abs(r.z-.25)),24.);
+            col+=vec3(.54,.62,.77)*stripLight*(.085+.23*vis)*(1.-.64*night);
+            col+=vec3(.21,.23,.25)*pow(sat(dot(r,L)),72.)*day*vis;
+        }
     }
  }
  if(world.z<.7 && (road || indoors==1)){
@@ -232,11 +252,19 @@ void main(){
  }
 
  if(m==4)col=albedo*(.94+night*2.8+(brake>.5&&local.x< -8.?3.:0.));
- if(m==7)col*=.52;
+ if(m==7)col*=.64;
+ if(m==15)col=albedo*(.38+night*3.4);
+ if(m==16)col=albedo*(brake<0.?3.:.24);
  if(m==6)col+=albedo*.33;
  if(m==12)col=albedo*(.5+night*1.45);
  float hit=max(max(damage.x*smoothstep(2.,20.,local.x),damage.y*smoothstep(2.,20.,-local.x)),
                max(damage.z*smoothstep(3.,9.,-local.y),damage.w*smoothstep(3.,9.,local.y)));
+ if(hit>.001 && (m==4 || m==16))col*=1.-smoothstep(.2,.62,hit);
+ if(hit>.001 && m==2) {
+    float abrasion=texture(grain,vec2(local.x*.014,local.z*.34)).a;
+    float streak=smoothstep(.68,.88,abrasion)*smoothstep(.04,.35,hit);
+    col=mix(col,vec3(.41,.36,.32),streak);
+ }
  if(hit>.001)col=mix(col,vec3(.012),sat(hit*1.65*texture(grain,local.xy/40.+local.z/18.).a));
  float fog=(1.-exp(-max(0.,dist-90.)*mix(.00128,.00249,wet)));
  frag=vec4(mix(display(col),sky,fog),alpha);

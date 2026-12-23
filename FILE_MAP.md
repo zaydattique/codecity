@@ -51,19 +51,19 @@
 - src/gullyshift/session.py manages race modes, AI driving, traffic, contacts and position.
 - src/gullyshift/garage.py owns car specifications, tuning, purchases and profile validation.
 - src/gullyshift/garage_ui.py implements the garage controls and live preview.
-- src/gullyshift/illustration.py draws the original title coupe.
-- src/gullyshift/perspective.py renders the chase, close and rear views.
+- scripts/legacy/illustration.py archives the historical title art.
+- scripts/legacy/perspective.py is limited to the historical probe.
 - src/gullyshift/physics.py simulates the car and road collisions.
 - src/gullyshift/race.py manages checkpoint order, timing and drift chains.
 - src/gullyshift/records.py validates and saves personal bests.
-- src/gullyshift/render.py draws cached streets, buildings, cars and the camera view.
+- src/gullyshift/render.py supplies track geometry inputs and spring tracking.
 - src/gullyshift/resources.py locates bundled resources and loads the font.
 - src/gullyshift/track.py loads and queries road geometry.
 
 ## Tools and tests
 
 - scripts/benchmark.py measures the game update and draw path.
-- scripts/benchmark_local.py measures split-screen performance across weather and quality settings.
+- scripts/benchmark_local.py measures split-screen performance across weather and resolution settings.
 - scripts/benchmark_studio.py measures the editor and custom test-drive rendering.
 - scripts/physics_trace.py generates deterministic CSV traces and the comparison plot.
 - scripts/record_physics.py records the real driving checkpoint clip with ffmpeg.
@@ -85,7 +85,7 @@
 - tests/test_sessions.py checks track geometry, autonomous races, mode rules, records and navigation.
 
 - `tests/test_feedback.py` verifies persistent damage and bounded impact feedback.
-- `src/gullyshift/car_mesh.py` supplies cached original vehicle faces for driving and garage previews.
+- `scripts/legacy/car_mesh.py` supplies historic probe and regression fixtures.
 - `scripts/capture_slice.py` captures a deterministic in-game frame.
 - `docs/visual/` contains actual before and after gameplay frames.
 - `docs/PHASE8_VISUAL_AUDIO.md` records the slice and outstanding acceptance checks.
@@ -127,7 +127,7 @@
 
 - `src/gullyshift/gl_renderer.py`: OpenGL 3.3 indexed scene/vehicle meshes, procedural materials, HUD compositor, shadows, rain, cache and explicit capture.
 - `src/gullyshift/vehicle_geometry.py`: original six dimension-based body forms and separate wheels.
-- `src/gullyshift/app.py`: OpenGL selection, software fallback and window/context lifecycle.
+- `src/gullyshift/app.py`: mandatory High OpenGL window/context lifecycle.
 - `src/gullyshift/studio_data.py` and `studio_ui.py`: v2 optional theme, v1 compatibility, guided starter, draft recovery and segment validation.
 - `scripts/verify_upgrade.py`: matched uncapped render/update benchmarks and real native moving capture.
 - `tests/test_upgrade.py`: mesh integrity, signed wheel rotation, theme validation, draft recovery and invalid segment checks.
@@ -140,3 +140,20 @@
 - src/gullyshift/audio.py feeds both SDL and the capture stream. scripts/film.py records simulated time and driver traces. scripts/proof.py captures the actual game and exercises Studio. scripts/verify_career.py checks wallet persistence and captures both sides of a purchase.
 - scripts/offline_windows.py and scripts/Install-and-run.ps1 package and launch a local wheel set. scripts/laptop.py measures four live driving scenarios. tests/test_materials.py covers rendering data, driving and sound.
 - docs/ROAD_TEST.md and docs/road-test/ contain the post-PR 25 measurements and images.
+
+
+## High-only release
+
+- src/gullyshift/diagnostics.py: core/hardware validation, resource hashes, build SHA, log and error dialog.
+- src/gullyshift/render.py: SceneStreet geometry inputs avoid unused SDL scenery.
+- data/asset-manifest.json: asset hashes; scripts/stamp_build.py stamps a clean revision.
+- src/gullyshift/release_check.py: package-only gate and native hardware smoke gate.
+- tests/test_gl_lab.py: opt-in isolated GL test, not hardware evidence.
+- docs/HIGH_ONLY_RELEASE.md: build and physical laptop protocol.
+
+## 0.10.0
+
+- scripts/Windows.ps1 provisions source or build dependencies in an isolated Windows environment.
+- scripts/capture_roster.py reads composed High frames from the active Garage and race.
+- scripts/legacy/ is excluded from game packages. tests/test_refinement.py covers steering, wheel poses, mirror clipping and stereo positioning.
+- .gitattributes protects hashed data and art from checkout newline conversion.

@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import platform
 import statistics
 import time
@@ -18,13 +17,12 @@ def main():
     if args.frames < 30:
         parser.error("--frames must be at least 30")
     if args.headless:
-        os.environ["SDL_VIDEODRIVER"] = "dummy"
-        os.environ["SDL_AUDIODRIVER"] = "dummy"
+        parser.error("This benchmark requires a hardware OpenGL window")
 
     import pygame
 
     from gullyshift.app import Game
-    from gullyshift.config import Settings
+    from gullyshift.config import HIGH, Settings
     from gullyshift.physics import STEP
     from gullyshift.session import Driver
 
@@ -32,7 +30,7 @@ def main():
     pygame.font.init()
     results = []
     try:
-        for quality in (1, 0):
+        for quality in (HIGH,):
             for resolution in (0, 1):
                 for wet_night in (False, True):
                     game = Game(
@@ -49,7 +47,7 @@ def main():
                             game.session.cars, (25, -25), (130, 120), strict=True
                         )
                     ]
-                    for mode in (0, 1):
+                    for mode in (2, 1):
                         for camera in game.local_cameras:
                             camera.mode = mode
                         times = []
@@ -66,7 +64,7 @@ def main():
                         results.append(
                             {
                                 "resolution": game.window.get_size(),
-                                "quality": ("Low", "High")[quality],
+                                "quality": "High",
                                 "weather": "Night rain" if wet_night else "Day dry",
                                 "camera": game.camera.MODES[mode],
                                 "fps": round(1000 / statistics.mean(times), 2),
@@ -74,6 +72,9 @@ def main():
                                 "p95_ms": round(sorted(times)[round(0.95 * (len(times) - 1))], 3),
                             }
                         )
+                    game.gpu.release()
+                    pygame.display.quit()
+                    pygame.display.init()
     finally:
         pygame.quit()
     cpu = platform.processor()
@@ -91,7 +92,7 @@ def main():
         "cpu": cpu or "unknown",
         "python": platform.python_version(),
         "pygame": pygame.version.ver,
-        "video": "dummy" if args.headless else "window",
+        "video": "window",
         "conditions": f"Two drivers, 60 warmup, {args.frames} uncapped frames",
         "results": results,
     }

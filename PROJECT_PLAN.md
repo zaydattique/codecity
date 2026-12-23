@@ -38,7 +38,7 @@ Acceptance requires both players to control their own cars on one keyboard, with
 
 ## Phase 6: Release
 
-Verify fresh Windows installation and offline executable startup. Test low graphics mode, measure on a representative laptop, capture real screenshots and rehearse the classroom demo.
+Verify fresh Windows installation and offline executable startup. Test the mandatory High renderer, measure on a representative laptop, capture real screenshots and rehearse the classroom demo.
 
 Acceptance requires recorded hardware, frame times, build results and a repeatable demo sequence.
 
@@ -71,3 +71,22 @@ Phase 10 implements four closed city circuits with distinct scenery and route la
 ## After PR 25
 
 The [road test](docs/ROAD_TEST.md) records the integrated body packs, materials, lighting, camera, sound, Studio, offline wheel installation and measured frame times. Acceptance remains open. The new scenes still need better vehicle and building detail, less repetitive foliage and improved rendering cost. Retain 60 FPS with p95 at most 20 ms at 720p and 30 FPS split-screen. Validate on Windows hardware with physical audio and input, including timed Studio use.
+
+
+## High-only release 0.9.0 (owner requested coordinated fix)
+
+Supersedes earlier Low/Medium, automatic renderer selection and fallback requirements.
+Each normal launch uses hardware-backed ModernGL 3.3 core, the PR #26 packed bodies
+and native-resolution High passes. Package integrity, isolated GL, hardware smoke
+and ten-minute interactive acceptance are distinct gates. Target remains 60 FPS at
+720p with p95 at most 20 ms, and 30 FPS split-screen. Do not sign off Windows
+acceptance until both actual launch methods are tested. See docs/HIGH_ONLY_RELEASE.md.
+
+## 0.10.0 racing refinement gates
+
+1. Require a hardware 3.3 core context across the source, installed wheel and frozen build. Verify shader compilation, all asset hashes, both native sizes, focus and resize. Reject every fallback. A CPU lab covers only offscreen correctness.
+2. Compare six body drawings at matching angles and every circuit under matching daylight and wet lighting. Check a clean and modified build in motion. Obtain independent recognition feedback. Retain the private reference outside the repository.
+3. Check slip recovery, reverse, wheel rates, wet grip, impacts, DNF and restart at 120 Hz. Confirm earned balances and preserved upgrades after a restart. Test physical keyboard rollover and stereo playback.
+4. On Windows run the hardware gate, review matched frames and drive at least 600 seconds without recording. Check single-player 720p 60 FPS with p95 at most 20 ms and 30 FPS split-screen. Record optional 1080p separately. Review timings and real sound before presentation sign-off.
+
+Gates 1 through 4 still require the actual target laptop. See docs/ROAD_TEST.md for the available lab measurements.

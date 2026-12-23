@@ -4,10 +4,8 @@ import copy
 import time
 
 import pygame
-from pygame import Vector2
 
 from gullyshift import design as d
-from gullyshift.car_mesh import body_mesh
 from gullyshift.garage import (
     DECALS,
     MAX_LEVEL,
@@ -37,8 +35,6 @@ class GarageScreen:
         self.focus = 0
         self.angle = -0.3
         self.recovering = False
-        self.preview_key = None
-        self.preview_image = None
         self.sync_option()
 
     @property
@@ -173,40 +169,7 @@ class GarageScreen:
             return "Select option"
         return "Install upgrade" if self.category == 3 else "Apply"
 
-    def vehicle_image(self):
-        appearance = self.preview().appearance(self.spec)
-        key = (appearance, round(self.angle, 3))
-        if key != self.preview_key:
-            image = pygame.Surface((800, 500), pygame.SRCALPHA)
-            forward = Vector2(1, 0).rotate_rad(self.angle)
-            side = Vector2(-forward.y, forward.x)
-            faces = []
-            for color, vertices in body_mesh(appearance):
-                points = []
-                depths = []
-                for x, y, z in vertices:
-                    p = forward * x + side * y
-                    points.append(
-                        (
-                            400 + (0.90 * p.x - 0.65 * p.y) * 9,
-                            270 + (0.42 * p.x + 0.55 * p.y - z) * 9,
-                        )
-                    )
-                    depths.append(p.x + p.y + z * 0.8)
-                faces.append((sum(depths) / len(depths), color, points))
-            for _, color, points in sorted(faces, key=lambda item: item[0]):
-                pygame.draw.polygon(image, color, points)
-            image = image.subsurface(image.get_bounding_rect()).copy()
-            scale = min(700 / image.get_width(), 225 / image.get_height())
-            size = (
-                max(1, round(image.get_width() * scale)),
-                max(1, round(image.get_height() * scale)),
-            )
-            self.preview_image = pygame.transform.smoothscale(image, size)
-            self.preview_key = key
-        return self.preview_image
-
-    def draw(self, canvas, label, gpu=False):
+    def draw(self, canvas, label):
         canvas.fill(d.CHARCOAL)
         label("Garage", 64, d.WHITE, (48, 32))
         label(f"{self.profile.credits} CR", 42, d.ORANGE, (1230, 37), "topright")
@@ -254,16 +217,6 @@ class GarageScreen:
             )
 
         stage = pygame.Rect(435, 143, 795, 270)
-        canvas.set_clip(stage)
-        canvas.fill(d.PANEL, stage)
-        for x in range(250, 1450, 60):
-            pygame.draw.line(canvas, d.LINE, (x, 413), (x + 260, 143), 1)
-        for y in range(280, 430, 32):
-            pygame.draw.line(canvas, d.LINE, (435, y), (1230, y), 1)
-        if not gpu:
-            image = self.vehicle_image()
-            canvas.blit(image, image.get_rect(center=(832, 284)))
-        canvas.set_clip(None)
         pygame.draw.rect(canvas, d.LINE, stage, 1)
         label(self.spec.class_name, 22, d.WHITE, (450, 150))
         for i, name in enumerate(CATEGORIES):

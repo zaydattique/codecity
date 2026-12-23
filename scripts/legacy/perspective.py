@@ -8,9 +8,10 @@ from pygame import Vector2
 
 from gullyshift import design as d
 from gullyshift.body_styles import STYLES
-from gullyshift.car_mesh import damaged_mesh, distant_mesh, rear_lamps
 from gullyshift.city_scene import THEMES, horizon_art, sign_sprite, tree_sprite
 from gullyshift.track import visual_path
+
+from .car_mesh import damaged_mesh, distant_mesh, rear_lamps
 
 
 class Perspective:

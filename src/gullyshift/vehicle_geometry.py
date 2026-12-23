@@ -48,12 +48,35 @@ def body(mesh, appearance):
     smoked = (37, 57, 68)
     face = mesh.face
 
+    # Shape-preserving cubic Hermite interpolation. Limit tangent at a shoulder
+    # maximum to avoid overshooting each drawing's measured envelope.
+    stations = drawing.sections
+
+    def derivative(i, axis):
+        def slope(j):
+            a, b = stations[j : j + 2]
+            return (b[axis] - a[axis]) / (b[0] - a[0])
+
+        if i == 0 or i == len(stations) - 1:
+            return slope(0 if i == 0 else i - 1)
+        left, r = slope(i - 1), slope(i)
+        return 0 if left * r <= 0 else 2 * left * r / (left + r)
+
+    slopes = [[derivative(i, j) for j in range(1, 4)] for i in range(len(stations))]
+
     def section(t):
-        stations = drawing.sections
-        for a, b in zip(stations, stations[1:], strict=False):
+        for j, (a, b) in enumerate(zip(stations, stations[1:], strict=False)):
             if t <= b[0] + 1e-6:
                 f = (t - a[0]) / (b[0] - a[0])
-                return tuple(a[i] + f * (b[i] - a[i]) for i in range(1, 4))
+                return tuple(
+                    a[i]
+                    + f * f * (3 - 2 * f) * (b[i] - a[i])
+                    + (b[0] - a[0])
+                    * f
+                    * (1 - f)
+                    * ((1 - f) * slopes[j][i - 1] - f * slopes[j + 1][i - 1])
+                    for i in range(1, 4)
+                )
         raise ValueError(t)
 
     def strip(row, next_row, color=paint, material=2):
@@ -87,6 +110,8 @@ def body(mesh, appearance):
 
     # Arches and pressed character lines.
     positions = {x[0] for x in drawing.sections}
+    for a, b in zip(stations, stations[1:], strict=False):
+        positions.update(a[0] + (b[0] - a[0]) * i / 6 for i in range(1, 6))
     axle = spec.wheelbase / 2
     rad = spec.radius + 0.39
     for direction in (-1, 1):
@@ -160,12 +185,33 @@ def body(mesh, appearance):
         )
         return x, y, z
 
+    # Follow the pressed crown from windscreen to grille. Clearance is
+    # measured from the same loft as the bonnet, including its rounded corners.
+    for side_sign in (-1, 1):
+        seam = []
+        for i in range(21):
+            t = front + (1 - front) * i / 20
+            breadth, shoulder, crown = section(t)
+            u = (0.74, 0.78, 0.71, 0.82, 0.77, 0.69)[k] - 0.08 * (i / 20) ** 2
+            seam.append(
+                (
+                    t * half_length,
+                    side_sign * breadth * u * w,
+                    (shoulder + crown * (1 - (u / 0.9) ** 2)) * h + 0.035,
+                )
+            )
+        curve(seam, 0.067, (54, 45, 39), 0, 1)
     # Dashboard and head restraints under tinted windows, emitted last for blending below.
     mesh.box(front * half_length - 2, -w * 0.75, h * 0.55, 2, w * 1.5, h * 0.08, rubber)
     for s in (-1, 1):
         for x in (-0.4 * half_length, 0.02 * half_length):
             ellipsoid((x, s * w * 0.43, h * 0.665), (1.35, 2.54, h * 0.135), (45, 41, 39), 0)
-            ellipsoid((x, s * w * 0.43, h * 0.828), (0.96, 1.38, 0.92), (31, 29, 29), 0)
+            ellipsoid(
+                (x, s * w * 0.43, h * (0.766 if x < 0 else 0.811)),
+                (0.78, 1.14, 0.80),
+                (31, 29, 29),
+                0,
+            )
     glazing = []
     for back in (True, False):
         for i in range(16):
@@ -227,7 +273,8 @@ def body(mesh, appearance):
                 else:
                     face(pts, paint if mat == 2 else rubber, 2 if mat == 2 else 0)
         curve([side(i / 12, 0) for i in range(13)], 0.115)
-        for t in (-0.433, -0.072, 0.36):
+        # Door reveals track the window pillars on each individual wheelbase.
+        for t in (rear + 0.12 * (front - rear), rear + 0.474 * (front - rear), front - 0.065):
             sw, sz, _ = section(t)
             x = t * half_length
             curve(
@@ -241,7 +288,7 @@ def body(mesh, appearance):
                 0,
                 0,
             )
-            if t < 0:
+            if t < front - 0.1:
                 mesh.box(x + 0.64, s * sw * w - 0.21, h * sz - 1.08, 1.55, 0.42, 0.34, chrome, 8)
         x, y, z = side(0.89, 0.17)
         mesh.box(
@@ -300,14 +347,25 @@ def body(mesh, appearance):
             band(-0.951, 0.951, z0, z1, d0, d1, col, mat)
         if end > 0:
             span = (0.29, 0.38, 0.34, 0.462, 0.315, 0.292)[k]
+            for i in range(-5, 6):
+                band(i * 0.096 - 0.009, i * 0.096 + 0.009, 0.15, 0.26, 0.41, 0.41, (69, 71, 69), 0)
             band(-span, span, 0.31, 0.45, 0.32, 0.28, rubber, 0)
             band(-0.59, 0.59, 0.148, 0.264, 0.39, 0.39, rubber, 0)
             for j in range(5):
                 z = 0.31 + j * 0.031
                 band(-span, span, z, z + 0.009, 0.34, 0.34, chrome, 8)
         else:
-            band(-0.8, 0.8, 0.525, 0.54, 0.29, 0.14, paint, 2)
-            band(-0.6, 0.6, 0.51, 0.522, 0.32, 0.32, chrome, 8)
+            # Sculpted lower valance, inset diffuser and vertical ribs.
+            skirt = (0.47, 0.53, 0.56, 0.68, 0.72, 0.64)[k]
+            band(-skirt, skirt, 0.095, 0.157, 0.29, 0.39, rubber, 0)
+            band(-skirt, skirt, 0.157, 0.164, 0.39, 0.35, chrome if k >= 4 else rubber, 8)
+            for divider in (-0.42, -0.25, 0, 0.25, 0.42):
+                band(divider - 0.012, divider + 0.012, 0.083, 0.15, 0.43, 0.45, (44, 42, 40), 0)
+            lip = section(-1)[1] + 0.01
+            band(-0.78, 0.78, lip - 0.017, lip, 0.35, 0.19, paint, 2)
+            band(-0.58, 0.58, lip - 0.036, lip - 0.025, 0.36, 0.34, chrome, 8)
+            band(-0.31, 0.31, 0.437, 0.45, 0.36, 0.49, paint, 2)
+            band(-0.31, 0.31, 0.421, 0.437, 0.35, 0.49, rubber, 0)
             band(-0.31, 0.31, 0.274, 0.44, 0.35, 0.32, (48, 42, 37), 0)
             band(-0.239, 0.239, 0.298, 0.408, 0.376, 0.358, (229, 226, 200), 0)
             for i, digit in enumerate(("660", "100", "998", "070", "100", "120")[k]):
@@ -329,7 +387,7 @@ def body(mesh, appearance):
                             face(
                                 [
                                     fascia(u + a, z + b, 0.40)
-                                    for a, b in ((0, 0), (0.024, 0), (0.024, 0.016), (0, 0.016))
+                                    for a, b in ((0, 0), (0.0265, 0), (0.0265, 0.0165), (0, 0.0165))
                                 ],
                                 rubber,
                             )
@@ -354,7 +412,13 @@ def body(mesh, appearance):
             cy = sum(y for y, z in shape) / len(shape)
             cz = sum(z for y, z in shape) / len(shape)
             rings = []
-            for scale, depth in ((1.08, 0.05), (1, 0.32), (0.86, 0.38), (0.65, 0.39)):
+            # Recess the reflector behind a rolled bezel and clear outer lens.
+            rounded = []
+            for i, a in enumerate(shape):
+                for b in (shape[i - 1], shape[(i + 1) % len(shape)]):
+                    rounded.append(tuple(0.89 * v + 0.11 * t for v, t in zip(a, b, strict=True)))
+            shape = rounded
+            for scale, depth in ((1.08, 0.05), (1, 0.40), (0.86, 0.44), (0.65, 0.365)):
                 rings.append(
                     [
                         fascia(s * (cy + (y - cy) * scale), cz + (z - cz) * scale, depth)
@@ -378,10 +442,10 @@ def body(mesh, appearance):
                         for i in range(14)
                     ],
                     (238, 212, 183) if end > 0 or off < 0 else (245, 40, 12),
-                    4,
+                    16 if end < 0 and off < 0 else 4,
                 )
             glazing.append(
-                [fascia(s * (cy + (y - cy) * 0.94), cz + (z - cz) * 0.94, 0.432) for y, z in shape]
+                [fascia(s * (cy + (y - cy) * 0.94), cz + (z - cz) * 0.94, 0.474) for y, z in shape]
             )
     if appearance.decal == 2:
         for s in (-1, 1):

@@ -28,11 +28,10 @@ def test_menu_settings_and_persistence(game):
     key(game, pygame.K_RIGHT)
     assert game.window.get_size() == (960, 540)
     key(game, pygame.K_DOWN)
-    key(game, pygame.K_LEFT)
     key(game, pygame.K_DOWN)
     key(game, pygame.K_LEFT)
     saved = load_settings(game.path)
-    assert saved == Settings(1, 0, 60)
+    assert saved == Settings(1, 1, 60)
     game.draw()
     key(game, pygame.K_ESCAPE)
     assert game.screen == "menu"

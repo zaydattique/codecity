@@ -46,20 +46,20 @@ def botanical(kind, variant):
         draw.polygon(surface, (105, 79, 53), [(121, 256), (137, 256), (132, 55), (124, 55)])
         for i in range(15, 240 if not palm else 105, 5):
             draw.line(surface, (65, 55, 40), (122, 270 - i), (133, 267 - i), 2)
-        for i in range(14 if palm else 88):
+        for i in range(14 if palm else 62):
             sign = 1 if i % 2 else -1
             y = 58 if palm else rng.uniform(12, 202)
-            length = rng.uniform(60, 120) if palm else y * 0.44 + 6
-            tilt = rng.uniform(-0.7, 0.02) if palm else 0.22
+            length = rng.uniform(60, 120) if palm else (y * 0.39 + 6) * rng.uniform(0.58, 1.21)
+            tilt = rng.uniform(-0.7, 0.02) if palm else rng.uniform(-0.14, 0.29)
             for j in range(35):
                 u = j / 35
                 x = 128 + sign * length * u
                 z = y + length * (tilt * u + (0.98 if palm else 0.10) * u * u)
                 scale = (1 - u * 0.77) * rng.uniform(10, 30)
-                g = rng.randrange(58, 137)
+                g = rng.randrange(58, 137) if palm else rng.randrange(46, 114)
                 draw.line(
                     surface,
-                    (int(g * 0.62), g, int(g * 0.45)),
+                    (int(g * 0.53), g, int(g * (0.48 if palm else 0.69))),
                     (x, z),
                     (x + sign * scale * 0.53, z + scale),
                     3,
@@ -72,6 +72,8 @@ class Planting:
 
     def __init__(self, ctx, program, mesh, instances):
         self.transforms = instances
+        self.count = len(mesh.indices)
+        self.last_visibility = None
         self.buffer = ctx.buffer(reserve=len(instances) * 16, dynamic=True)
         self.vertices = ctx.buffer(mesh.vertices)
         self.indices = ctx.buffer(mesh.indices)
@@ -85,22 +87,27 @@ class Planting:
         )
 
     def draw(self, eye, heading, quality, shadow=False):
+        key = (tuple(eye), tuple(heading), shadow)
+        if key == self.last_visibility:
+            if self.visible:
+                self.vao.render(instances=self.visible, vertices=self.count)
+            return
+        self.last_visibility = key
         visible = array("f")
-        limit = 530 if shadow else (750, 1680, 1180)[quality]
-        for i, (x, y, h, a) in enumerate(self.transforms):
+        limit = 610 if shadow else 1680
+        for x, y, h, a in self.transforms:
             rel = Vector2(x, y) - eye
             depth = rel.dot(heading)
             if rel.length_squared() > limit**2:
                 continue
             if not shadow and (depth < -h or abs(rel.cross(heading)) > max(0, depth) * 1.8 + h):
                 continue
-            if quality == 0 and i % 2 and depth > 320:
-                continue
             visible.extend((x, y, h, a))
+        self.visible = len(visible) // 4
         if visible:
             self.buffer.orphan()
             self.buffer.write(visible)
-            self.vao.render(instances=len(visible) // 4, vertices=12 if quality == 0 else 18)
+            self.vao.render(instances=len(visible) // 4, vertices=self.count)
 
     def release(self):
         for item in (self.vao, self.vertices, self.indices, self.buffer):
@@ -142,6 +149,9 @@ def streetscape(mesh, atlas, track, theme, mesh_type):
                 if sea
                 else rng.uniform(81, 141)
             )
+            if hill:
+                height *= 0.85 + 0.16 * math.sin(i * 0.043)
+                c += f * (8 * math.cos(i * 0.14))
             trees.append((*c, height, rng.random() * math.pi))
             if hill or garden and sign < 0:
                 for _j in range(2):
@@ -267,6 +277,12 @@ def facade(mesh, center, f, s, city, rng):
             slab(x - 1, 0, z, 2, 3, 26, stone)
             panel(x + width * 0.5, 0.78, z + 4, 0.66, 18, stone, 0)
             panel(x + 1, 0.72, z + 17, width - 2, 0.75, stone, 0)
+            if not level and i == bays // 2:
+                # Recessed entry between the piers, stone sill, mullion and pull.
+                slab(x + 1, 0.85, 0, width - 2, 3, 1.25, stone)
+                panel(x + 2, 1, 1.25, width - 4, 19, (40, 50, 49), 3)
+                panel(x + width * 0.5, 1.2, 1.25, 0.48, 19, stone, 0)
+                slab(x + width * 0.5 - 1.2, 1.4, 8, 0.33, 0.45, 3.8, (142, 132, 108), 8)
             if heritage:
                 for j in range(10):
                     a, b = j * math.pi / 10, (j + 1) * math.pi / 10

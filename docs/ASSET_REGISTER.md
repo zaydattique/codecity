@@ -59,7 +59,7 @@ Wagon R and Cultus now use three-cylinder firing cadence. See the [Wagon R speci
 
 The sign maker rasterises English in the bundled Barlow Condensed (OFL, assets/OFL.txt) and Urdu in Google Noto Naskh Arabic Bold (SIL OFL 1.1, [upstream](https://github.com/googlefonts/noto-fonts/tree/main/hinted/ttf/NotoNaskhArabic), Debian fonts-noto-core, unmodified build font). Only the original sign artwork is shipped from the latter. No external font loader is needed in game. JPEG evidence in docs/road-test is resized from game captures. See [baking and capture instructions](ROAD_TEST.md).
 
-| File | SHA-256 |
+| PR #26 historical file | SHA-256 |
 | --- | --- |
 | /usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf | b5cbcb561b4b540ff11d7b6934577dbbbbb9e1d152d47f6f31f19176d58ff39c |
 | assets/aggregate.rgba | 33565207d286c5cfacfcf2b264ccbaa946d059f7ac54703d9f6de7fbb46e725c |
@@ -79,3 +79,30 @@ The sign maker rasterises English in the bundled Barlow Condensed (OFL, assets/O
 | src/gullyshift/materials.py | 7d0f43c7236fe797750c5f90323cfbdb33086be46773850a865334b47de21dd8 |
 | src/gullyshift/meshpack.py | bf496a59780247bfe955cfd1d5f99aa7b9dc31900810ced2eccdf9b7fe6d0ce3 |
 | src/gullyshift/vehicle_geometry.py | a06ba317492132c935d367c7257a39c5ef5db8392b5c4b3b9c500b6d47167b9d |
+
+
+## High-only release 0.9.0
+
+No new third-party visual or audio assets. All six packed bodies, aggregate map
+and directions atlas are byte-identical to PR #26. The tracked asset-manifest.json
+records all packaged asset and track hashes. Clean release builds include its
+hash and exact source revision in build-info.json. Packed geometry is also used
+for decal and paint variants, with material masks rather than replacement bodies.
+
+## 0.10.0
+
+The updated request for a geometry rebuild supersedes byte identity with the earlier bodies. Independently authored surface and trim changes reuse the six registered dimension references above. These are interpretations without manufacturer endorsement. The existing aggregate map and Urdu/English sign atlas remain unchanged. No reference footage, meshes or external sound recordings were imported. audio.py synthesises the mix at runtime. data/asset-manifest.json lists all distributed art and game data.
+
+| Current file | SHA-256 |
+| --- | --- |
+| assets/body-0.gsm | cc0e294d8eb4b693a35e5cc5391407964f97c37e4c666d5415443a3b2c16b4c4 |
+| assets/body-1.gsm | 8dc2f4b66d6cc736d8db2b27e76d904f2295d3f1be9ca9d888183734b3a2f618 |
+| assets/body-2.gsm | 543a95f817a60eed3043f15a16db97c566cee82f1ab758dbc259fcbea2d959ab |
+| assets/body-3.gsm | b1a055874691338e8a6111cb2bb4556ab1fe0215cdb6729f67e027c9aa8ddf27 |
+| assets/body-4.gsm | 348634636be5170c226efb82d6aabe2c65f46a22deaa6bbdbd9fd9004e3539ec |
+| assets/body-5.gsm | f8341376240e2c16afeab64de0380da3d3f65876d00bb9ba32205b2a7af806e3 |
+| src/gullyshift/audio.py | 2a750ccf2f5893ac0c8c0fcc6862a939d985ec7f1eef2d70de3ac6e4e050f2c9 |
+| src/gullyshift/avenue.py | 12de3f470c1b8d0fbc7c1ed900becbe6c8241cd4558e5a8843aa5edad0264708 |
+| src/gullyshift/gl_renderer.py | 4e4c65f9fe9153488434c4049ed19333dd4bd6266229e4013a13821ec11a1587 |
+| src/gullyshift/materials.py | 480bfd9701bd98872fa82415cd6927d2838677c9c7417d3a3cecdd724ad3e01b |
+| src/gullyshift/vehicle_geometry.py | f11d69df2dceebcf9aca227132e7aa64f8367fae71678dc1a5aa8b116e718cf3 |

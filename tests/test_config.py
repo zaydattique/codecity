@@ -8,7 +8,7 @@ from gullyshift.config import Settings, load_settings, save_settings
 def test_round_trip(tmp_path):
     path = tmp_path / "nested" / "settings.json"
     assert load_settings(path) == Settings()
-    settings = Settings(1, 0, 35)
+    settings = Settings(1, 1, 35)
     save_settings(path, settings)
     assert load_settings(path) == settings
     assert not path.with_suffix(".tmp").exists()
@@ -38,3 +38,17 @@ def test_invalid_save_leaves_existing_file(tmp_path):
     with pytest.raises(ValueError):
         save_settings(path, Settings(volume=101))
     assert json.loads(path.read_text())["volume"] == 65
+
+
+@pytest.mark.parametrize("quality", (0, 1, 2))
+def test_migrate_old_quality_without_reset(tmp_path, quality):
+    path = tmp_path / "settings.json"
+    data = {"resolution": 1, "quality": quality, "volume": 42, "lighting": 1, "rain": True}
+    path.write_text(json.dumps(data))
+    assert load_settings(path) == Settings(1, 1, 42, 1, True)
+
+
+@pytest.mark.parametrize("quality", (0, 2))
+def test_new_quality_rejected(quality):
+    with pytest.raises(ValueError):
+        Settings(quality=quality).validate()

@@ -4,10 +4,10 @@ import pygame
 import pytest
 
 from gullyshift.audio import Audio
-from gullyshift.car_mesh import body_mesh
 from gullyshift.config import Settings, load_settings, save_settings
 from gullyshift.garage import Appearance
 from gullyshift.physics import Car
+from scripts.legacy.car_mesh import body_mesh
 
 
 def test_fov_roundtrip_and_legacy(tmp_path):

@@ -3,9 +3,9 @@
 import argparse
 import copy
 import math
-import os
 import sys
 import tempfile
+import time
 import uuid
 from dataclasses import replace
 from pathlib import Path
@@ -20,6 +20,13 @@ from gullyshift.career_ui import CareerScreen
 from gullyshift.city_scene import THEMES
 from gullyshift.config import Settings, load_settings, save_settings, settings_path
 from gullyshift.controls import ControlsScreen, defaults, input_for, load_controls
+from gullyshift.diagnostics import (
+    graphics_info,
+    log_failure,
+    log_graphics,
+    logger,
+    verify_resources,
+)
 from gullyshift.effects import Effects
 from gullyshift.events_ui import EventScreen
 from gullyshift.garage import Profile, load_catalog, load_profile, save_profile
@@ -28,7 +35,7 @@ from gullyshift.local import LocalSession
 from gullyshift.physics import STEP, Car, Input
 from gullyshift.race import Race, format_time
 from gullyshift.records import load_events, save_event
-from gullyshift.render import Camera, Street
+from gullyshift.render import Camera, SceneStreet
 from gullyshift.resources import load_font
 from gullyshift.session import MODE_IDS, MODES, Session
 from gullyshift.studio_data import compile_track, saved_tracks, track_directory
@@ -40,12 +47,20 @@ from gullyshift.weather import Weather
 
 class Game:
     def __init__(self, settings: Settings, path: Path):
+        settings.validate()
         self.settings = settings
         self.path = path
         self.gpu = None
-        self.renderer_warning = ""
+        self.fullscreen = False
+        self.fps = 0.0
+        self.frame_ms = 0.0
+        self.context_rebuilds = 0
+        self.backend_switches = 0
+        self.backend_type = None
+        self.context_recovery_pending = False
+        self.minimized = False
+        self.asset_identity = verify_resources()
         self.open_display(d.RESOLUTIONS[settings.resolution])
-        pygame.display.set_caption("GULLYSHIFT: Drift League")
         self.canvas = self.make_canvas()
         self.fonts = {size: load_font(size) for size in (18, 22, 26, 32, 42, 64, 78)}
         self.audio = Audio(settings.volume)
@@ -58,7 +73,6 @@ class Game:
             self.bindings, self.controls_error = defaults(), str(exc)
         self.controls_screen = None
         self.weather = Weather(settings.quality)
-        self.local_surface = pygame.Surface(d.SIZE).convert()
         self.local_cameras = []
         self.local_effects = []
         city_order = {track_id: i for i, track_id in enumerate(THEMES)}
@@ -95,7 +109,7 @@ class Game:
         self.receipt = None
         self.rewards_enabled = True
         self.difficulty = 1
-        self.street = Street(self.track, settings.quality)
+        self.street = SceneStreet(self.track, settings.quality)
         self.car = self.make_car()
         self.camera = Camera(self.street, self.car)
         self.race = Race(self.track)
@@ -111,61 +125,49 @@ class Game:
         self.running = True
         self.accumulator = 0.0
         self.message = ""
-        self.hero = self._hero_scene()
         self.preview_key = None
 
     def make_canvas(self):
-        if self.gpu:
-            return pygame.Surface(d.SIZE, pygame.SRCALPHA, 32)
-        return pygame.Surface(d.SIZE).convert()
+        return pygame.Surface(d.SIZE, pygame.SRCALPHA, 32)
 
-    def open_display(self, size, *, software=False):
-        if self.gpu:
+    def open_display(self, size, *, recovering=False):
+        from gullyshift.gl_renderer import Renderer
+
+        if self.gpu is not None:
             try:
                 self.gpu.release()
-            except Exception as exc:
-                print(f"OpenGL cleanup: {exc}", file=sys.stderr)
-            finally:
-                self.gpu = None
-                pygame.display.quit()
-                pygame.display.init()
-        if (
-            not software
-            and pygame.display.get_driver() != "dummy"
-            and (os.environ.get("GULLYSHIFT_RENDERER", "auto") != "software")
-        ):
-            try:
-                from gullyshift.gl_renderer import Renderer
-
-                pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION, 3)
-                pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION, 3)
-                pygame.display.gl_set_attribute(
-                    pygame.GL_CONTEXT_PROFILE_MASK, pygame.GL_CONTEXT_PROFILE_CORE
-                )
-                self.window = pygame.display.set_mode(
-                    size, pygame.OPENGL | pygame.DOUBLEBUF | pygame.RESIZABLE, vsync=0
-                )
-                self.gpu = Renderer()
-                renderer = self.gpu.ctx.info.get("GL_RENDERER", "").lower()
-                if os.environ.get("GULLYSHIFT_RENDERER", "auto") == "auto" and any(
-                    name in renderer for name in ("llvmpipe", "softpipe", "basic render")
-                ):
-                    self.gpu.release()
-                    self.gpu = None
-                    raise RuntimeError("Software OpenGL adapter detected")
-                self.renderer_warning = ""
-                return
-            except Exception as exc:
-                self.gpu = None
-                self.renderer_warning = f"OpenGL unavailable: {exc}"
-                print(self.renderer_warning, file=sys.stderr)
-                pygame.display.quit()
-                pygame.display.init()
-        self.window = pygame.display.set_mode(size, pygame.RESIZABLE)
+            except Exception:
+                if not recovering:
+                    raise
+                logger().exception("Lost-context resource cleanup")
+            self.gpu = None
+            pygame.display.quit()
+            pygame.display.init()
+            self.context_rebuilds += 1
+        pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION, 3)
+        pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION, 3)
+        pygame.display.gl_set_attribute(
+            pygame.GL_CONTEXT_PROFILE_MASK, pygame.GL_CONTEXT_PROFILE_CORE
+        )
+        flags = pygame.OPENGL | pygame.DOUBLEBUF
+        flags |= pygame.FULLSCREEN if self.fullscreen else pygame.RESIZABLE
+        try:
+            self.window = pygame.display.set_mode(size, flags, vsync=0)
+        except pygame.error as exc:
+            raise RuntimeError(
+                f"No OpenGL 3.3 core window. Adapter and GL version unavailable. {exc}"
+            ) from exc
+        self.gpu = Renderer()
+        if self.backend_type is not None and type(self.gpu) is not self.backend_type:
+            self.backend_switches += 1
+            raise RuntimeError("Graphics backend changed during rebuild")
+        self.backend_type = type(self.gpu)
+        pygame.display.set_caption("GULLYSHIFT: Drift League")
+        log_graphics(self)
 
     def capture_surface(self):
         """Explicit synchronous capture for verification, never normal rendering."""
-        return self._capture if self.gpu else self.window
+        return self._capture
 
     def refresh_tracks(self):
         docs, self.track_errors = saved_tracks(self.track_directory)
@@ -173,38 +175,36 @@ class Game:
         if hasattr(self, "event_track") and self.event_track >= len(self.tracks):
             self.event_track = 0
 
-    def _hero_scene(self):
-        # Render the same world and vehicle used in driving.
-        scene = pygame.Surface(d.SIZE).convert()
-        if self.gpu:
-            scene.fill(d.CHARCOAL)
-        else:
-            camera = Camera(self.street, self.car)
-            camera.mode = 2
-            camera.render(scene, self.car)
-        return pygame.transform.smoothscale(scene, (840, 608))
-
     def label(self, text, size, color, pos, align="topleft"):
-        image = self.fonts[size].render(text, True, color)
+        key = (text, size, color)
+        if not hasattr(self, "label_cache"):
+            self.label_cache = {}
+        image = self.label_cache.get(key)
+        if image is None:
+            image = self.fonts[size].render(text, True, color)
+            if len(self.label_cache) >= 384:
+                del self.label_cache[next(iter(self.label_cache))]
+            self.label_cache[key] = image
         self.canvas.blit(image, image.get_rect(**{align: pos}))
 
     def menu(self):
         c = self.canvas
         c.fill(d.CHARCOAL)
-        if self.gpu:
-            self.gpu.drive(
-                (440, 24, 840, 608),
-                self.camera,
-                self.car,
-                None,
-                (),
-                None,
-                self.settings,
-                showcase=0.63 + math.sin(pygame.time.get_ticks() * 0.0003) * 0.19,
-            )
-            c.fill((0, 0, 0, 0), (440, 24, 840, 608))
-        else:
-            c.blit(self.hero, (440, 24))
+        spec = next(car for car in self.catalog if car.id == self.profile.active)
+        if self.car.appearance != self.profile.builds[spec.id].appearance(spec):
+            self.car = self.make_car()
+            self.camera = Camera(self.street, self.car)
+        self.gpu.drive(
+            (440, 24, 840, 608),
+            self.camera,
+            self.car,
+            None,
+            (),
+            None,
+            self.settings,
+            showcase=0.63 + math.sin(pygame.time.get_ticks() * 0.0003) * 0.19,
+        )
+        c.fill((0, 0, 0, 0), (440, 24, 840, 608))
         pygame.draw.rect(c, d.CHARCOAL, (0, 0, 440, 720))
         pygame.draw.rect(c, d.ORANGE, (48, 54, 38, 7))
         self.label("GULLYSHIFT", 78, d.WHITE, (45, 75))
@@ -237,7 +237,7 @@ class Game:
         values = [
             f"{d.RESOLUTIONS[self.settings.resolution][0]} x "
             f"{d.RESOLUTIONS[self.settings.resolution][1]}",
-            ("Low", "High", "Medium")[self.settings.quality],
+            "High  /  Info",
             f"{self.settings.volume}%",
             ("Day", "Night")[self.settings.lighting],
             "Rain" if self.settings.rain else "Dry",
@@ -276,7 +276,7 @@ class Game:
             self.label(
                 value, 32, d.ORANGE if i == self.setting else d.MUTED, (1078, y + 7), "topright"
             )
-            if i != 5:
+            if i not in (1, 5):
                 self.label("<", 26, d.MUTED, (1100, y + 11))
                 self.label(">", 26, d.MUTED, (1154, y + 11))
         self.label(
@@ -287,17 +287,46 @@ class Game:
         )
         if self.message:
             self.label(self.message[:90], 18, d.ORANGE, (820, 686))
-        elif self.renderer_warning:
-            self.label("Software fallback", 18, d.MUTED, (820, 686))
-        elif self.gpu:
-            self.label("OpenGL 3.3+", 18, d.MUTED, (820, 686))
-        elif not self.audio.available:
-            self.label("Audio device unavailable", 18, d.MUTED, (820, 686))
+        else:
+            self.label("F11  Full screen", 18, d.MUTED, (1000, 686))
+
+    def graphics_screen(self):
+        self.canvas.fill(d.CHARCOAL)
+        self.label("Graphics information", 64, d.WHITE, (64, 45))
+        info = graphics_info(self)
+        rows = (
+            ("Version", info["version"]),
+            ("Build", info["build_sha"]),
+            (
+                "Backend / profile",
+                f"{info['backend']} / {info['configured_profile']} set / "
+                f"{info['effective_profile']} active",
+            ),
+            ("GL_VENDOR", info["gl_vendor"]),
+            ("GL_RENDERER / adapter", info["gl_renderer"]),
+            ("GL_VERSION", info["gl_version"]),
+            ("Output", str(info["output"])),
+            ("Last scene target", str(info["scene"])),
+            (
+                "Passes",
+                f"Shadow {info['passes'].get('shadow', False)} / "
+                f"Reflection {info['passes'].get('reflection', False)} / High AA and effects",
+            ),
+            ("Performance", f"{self.fps:.1f} FPS   {self.frame_ms:.2f} ms"),
+            ("Context rebuilds", str(self.context_rebuilds)),
+        )
+        for i, (name, value) in enumerate(rows):
+            self.label(name, 26, d.MUTED, (64, 148 + i * 43))
+            self.label(str(value)[:100], 26, d.WHITE, (350, 148 + i * 43))
+        self.label("Esc  Back", 22, d.MUTED, (64, 680))
 
     def open_controls(self):
         self.controls_screen = ControlsScreen(self.bindings)
         self.controls_screen.message = self.controls_error
         self.screen = "controls"
+
+    def render_car(self, car):
+        return car.interpolated(self.accumulator / STEP) if self.screen == "drive" else car
 
     def local_driving(self):
         c = self.canvas
@@ -311,39 +340,21 @@ class Game:
             )
         ):
             gate = race.gates[race.next_gate] if not race.finished else None
-            top = 300 if camera.mode or (self.local_rear[i] and self.screen == "drive") else 240
-            self.local_surface.set_clip((0, top, 1280, 360))
             camera.fov = self.settings.fov
-            if self.gpu:
-                self.gpu.drive(
-                    (0, i * 360, 1280, 360),
-                    camera,
-                    car,
-                    gate,
-                    (self.session.cars[1 - i],),
-                    effects,
-                    self.settings,
-                    self.local_rear[i] and self.screen == "drive",
-                )
-                self.local_surface.set_clip(None)
-                if self.settings.rain:
-                    c.set_clip((0, i * 360, 1280, 360))
-                    self.weather.draw(c, 0, True, camera, car)
-                    c.set_clip(None)
-            else:
-                camera.render(
-                    self.local_surface,
-                    car,
-                    gate,
-                    self.local_rear[i] and self.screen == "drive",
-                    effects,
-                    [self.session.cars[1 - i]],
-                )
-                self.weather.draw(
-                    self.local_surface, self.settings.lighting, self.settings.rain, camera, car
-                )
-                self.local_surface.set_clip(None)
-                c.blit(self.local_surface, (0, i * 360), (0, top, 1280, 360))
+            self.gpu.drive(
+                (0, i * 360, 1280, 360),
+                camera,
+                self.render_car(car),
+                gate,
+                (self.render_car(self.session.cars[1 - i]),),
+                effects,
+                self.settings,
+                self.local_rear[i] and self.screen == "drive",
+            )
+            if self.settings.rain:
+                c.set_clip((0, i * 360, 1280, 360))
+                self.weather.draw(c, 0, True, camera, car)
+                c.set_clip(None)
             y = i * 360
             pygame.draw.rect(c, d.CHARCOAL, (16, y + 12, 190, 65))
             pygame.draw.rect(c, d.ORANGE, (16, y + 12, 4, 65))
@@ -412,29 +423,18 @@ class Game:
         c = self.canvas
         gate = self.race.gates[self.race.next_gate] if not self.race.finished else None
         self.camera.fov = self.settings.fov
-        if self.gpu and (self.camera.mode or self.rear):
-            self.gpu.drive(
-                (0, 0, 1280, 720),
-                self.camera,
-                self.car,
-                gate,
-                self.session.vehicles,
-                self.effects,
-                self.settings,
-                self.rear and self.screen == "drive",
-            )
-            if self.settings.rain:
-                self.weather.draw(c, 0, True, self.camera, self.car)
-        else:
-            self.camera.render(
-                c,
-                self.car,
-                gate,
-                self.rear and self.screen == "drive",
-                self.effects,
-                self.session.vehicles,
-            )
-            self.weather.draw(c, self.settings.lighting, self.settings.rain, self.camera, self.car)
+        self.gpu.drive(
+            (0, 0, 1280, 720),
+            self.camera,
+            self.render_car(self.car),
+            gate,
+            tuple(self.render_car(v) for v in self.session.vehicles),
+            self.effects,
+            self.settings,
+            self.rear and self.screen == "drive",
+        )
+        if self.settings.rain:
+            self.weather.draw(c, 0, True, self.camera, self.car)
         # Compact dial, perimeter tachometer and independent reserve.
         center = (142, 590)
         pygame.draw.circle(c, d.CHARCOAL, center, 108)
@@ -588,6 +588,12 @@ class Game:
         else:
             self.label("No career reward", 26, d.MUTED, (652, 235))
         self.label(f"Wallet  {self.profile.credits} CR", 26, d.WHITE, (652, 482))
+        winner_car = copy.copy(self.car)
+        winner_car.position = Vector2()
+        winner_car.heading = 0
+        rect = (320, 416, 285, 144)
+        self.gpu.garage(rect, winner_car, 0.68)
+        c.fill((0, 0, 0, 0), rect)
         for i, text in enumerate(("Restart", "Track Studio" if self.test_track else "Main menu")):
             self.label(text, 32, d.ORANGE if i == self.selected else d.MUTED, (80, 435 + i * 53))
         self.label("Enter  Select", 22, d.MUTED, (80, 550))
@@ -626,56 +632,55 @@ class Game:
         self.label("Enter  Select", 22, d.MUTED, (80, 550))
 
     def draw(self, *, capture=False):
-        width, height = self.window.get_size()
+        width, height = pygame.display.get_window_size()
         scale = min(width / d.SIZE[0], height / d.SIZE[1])
         size = (max(1, round(d.SIZE[0] * scale)), max(1, round(d.SIZE[1] * scale)))
         self.viewport = pygame.Rect(0, 0, *size)
         self.viewport.center = (width // 2, height // 2)
+        import moderngl
+
+        from gullyshift.gl_renderer import GraphicsContextError
+
         try:
-            self.draw_frame(capture, size, height)
-        except Exception as exc:
-            if not self.gpu:
+            self.draw_frame(capture)
+        except (GraphicsContextError, moderngl.Error):
+            if not self.context_recovery_pending:
                 raise
-            print(f"OpenGL presentation failed; using software: {exc}", file=sys.stderr)
-            self.open_display((width, height), software=True)
+            logger().exception(
+                "GL context failed after resize or restore; rebuilding same renderer"
+            )
+            self.context_recovery_pending = False
+            self.open_display((width, height), recovering=True)
             self.canvas = self.make_canvas()
-            self.renderer_warning = f"OpenGL fallback: {exc}"
-            self.preview_key = None
-            self.hero = self._hero_scene()
-            self.draw_frame(capture, size, height)
+            self.draw_frame(capture)
+        self.context_recovery_pending = False
+        key = (width, height, self.gpu.target.size if self.gpu.target else None)
+        if getattr(self, "_logged_size", None) != key:
+            self._logged_size = key
+            log_graphics(self)
 
     def track_preview(self, track, rect):
-        key = (id(track), self.settings.quality, self.settings.lighting, self.settings.rain)
+        key = (id(track), self.profile.active, repr(self.profile.builds[self.profile.active]))
         if self.preview_key != key:
-            street = Street(track, self.settings.quality)
-            car = Car.at_start(track)
+            street = SceneStreet(track, self.settings.quality)
+            car = self.make_car(track)
             camera = Camera(street, car)
             self.preview_scene = (camera, car)
             self.preview_key = key
-            if not self.gpu:
-                scene = pygame.Surface(d.SIZE).convert()
-                camera.render(scene, car)
-                self.weather.draw(scene, self.settings.lighting, self.settings.rain, camera, car)
-                self.preview_image = pygame.transform.smoothscale(scene, rect[2:])
         camera, car = self.preview_scene
-        if self.gpu:
-            self.gpu.drive(rect, camera, car, None, (), None, self.settings)
-            self.canvas.fill((0, 0, 0, 0), rect)
-        else:
-            # A fallback during a GL frame invalidates the cached preview.
-            if not hasattr(self, "preview_image"):
-                self.preview_key = None
-                return self.track_preview(track, rect)
-            self.canvas.blit(self.preview_image, rect[:2])
+        self.gpu.drive(rect, camera, car, None, (), None, self.settings)
+        self.canvas.fill((0, 0, 0, 0), rect)
 
-    def draw_frame(self, capture, size, height):
-        if self.gpu:
-            self.gpu.begin(self.viewport, height)
-            self.canvas.fill((0, 0, 0, 0))
+    def draw_frame(self, capture):
+        frame_start = time.perf_counter()
+        self.gpu.begin(self.viewport, self.window.get_height())
+        self.canvas.fill((0, 0, 0, 0))
         if self.screen == "menu":
             self.menu()
         elif self.screen == "settings":
             self.settings_screen()
+        elif self.screen == "graphics":
+            self.graphics_screen()
         elif self.screen == "controls":
             self.controls_screen.draw(self.canvas, self.label)
         elif self.screen == "studio":
@@ -685,7 +690,7 @@ class Game:
             track = self.tracks[self.career.selection()[0]]
             self.track_preview(track, (913, 487, 315, 108))
         elif self.screen == "garage":
-            self.garage.draw(self.canvas, self.label, gpu=bool(self.gpu))
+            self.garage.draw(self.canvas, self.label)
             if self.gpu:
                 car = Car(
                     Vector2(), 0, appearance=self.garage.preview().appearance(self.garage.spec)
@@ -704,23 +709,22 @@ class Game:
             self.results()
         else:
             self.driving()
-        if self.gpu:
-            self.gpu.present(self.canvas)
-            if capture:
-                self._capture = self.gpu.capture()
-            pygame.display.flip()
-            return
-        self.window.fill(d.CHARCOAL)
-        if size == d.SIZE:
-            self.window.blit(self.canvas, self.viewport)
-        else:
-            pygame.transform.smoothscale(self.canvas, size, self.window.subsurface(self.viewport))
+        start = time.perf_counter()
+        self.gpu.present(self.canvas)
+        if capture:
+            self._capture = self.gpu.capture()
+        swap = time.perf_counter()
         pygame.display.flip()
+        self.present_ms = (time.perf_counter() - swap) * 1000
+        self.overlay_ms = (swap - start) * 1000
+        self.ui_ms = (start - frame_start) * 1000 - getattr(self.gpu, "submission_ms", 0)
 
-    def make_car(self):
+    def make_car(self, track=None):
         spec = next(car for car in self.catalog if car.id == self.profile.active)
         build = self.profile.builds[spec.id]
-        car = Car.at_start(self.track, build.tune(spec), build.appearance(spec), VEHICLES[spec.id])
+        car = Car.at_start(
+            track or self.track, build.tune(spec), build.appearance(spec), VEHICLES[spec.id]
+        )
         car.assist = self.settings.assist
         return car
 
@@ -728,8 +732,7 @@ class Game:
         target = self.test_track or self.tracks[self.event_track]
         if self.track is not target:
             self.track = target
-            self.street = Street(self.track, self.settings.quality)
-            self.hero = self._hero_scene()
+            self.street = SceneStreet(self.track, self.settings.quality)
         self.car = self.make_car()
         self.camera = Camera(self.street, self.car)
         if self.event_mode == 3 and not self.test_track:
@@ -819,8 +822,9 @@ class Game:
         self.refresh_tracks()
         self.test_track = None
         self.track = self.tracks[0]
-        self.street = Street(self.track, self.settings.quality)
-        self.hero = self._hero_scene()
+        self.street = SceneStreet(self.track, self.settings.quality)
+        self.car = self.make_car()
+        self.camera = Camera(self.street, self.car)
         self.screen, self.selected = "menu", 4
 
     def studio_result(self, result):
@@ -849,10 +853,8 @@ class Game:
         if self.setting == 0:
             self.settings.resolution = (self.settings.resolution + direction) % len(d.RESOLUTIONS)
         elif self.setting == 1:
-            qualities = (0, 1, 2)
-            self.settings.quality = qualities[
-                (qualities.index(self.settings.quality) + direction) % 3
-            ]
+            self.screen = "graphics"
+            return
         elif self.setting == 2:
             self.settings.volume = max(0, min(100, self.settings.volume + direction * 5))
         elif self.setting == 3:
@@ -884,16 +886,33 @@ class Game:
             self.open_display(d.RESOLUTIONS[self.settings.resolution])
             self.canvas = self.make_canvas()
             self.viewport = self.window.get_rect()
-        if old.quality != self.settings.quality:
-            self.street = Street(self.track, self.settings.quality)
-            self.camera = Camera(self.street, self.car)
-            self.effects = Effects(self.settings.quality)
-            self.hero = self._hero_scene()
         self.weather = Weather(self.settings.quality)
         self.audio.configure(self.settings)
         self.audio.select()
 
     def event(self, event):
+        if event.type == pygame.WINDOWMINIMIZED:
+            self.minimized = True
+            if self.screen == "drive":
+                self.screen, self.selected = "pause", 0
+        if event.type in (
+            pygame.WINDOWSIZECHANGED,
+            pygame.WINDOWRESTORED,
+            pygame.WINDOWFOCUSGAINED,
+        ):
+            self.minimized = False
+            self.context_recovery_pending = True
+        if event.type == pygame.WINDOWFOCUSLOST and self.screen == "drive":
+            self.screen, self.selected = "pause", 0
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
+            self.fullscreen = not self.fullscreen
+            self.open_display(d.RESOLUTIONS[self.settings.resolution])
+            self.canvas = self.make_canvas()
+            return
+        if self.screen == "graphics" and event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                self.screen = "settings"
+            return
         if self.screen == "controls" and event.type != pygame.QUIT:
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE and not self.controls_screen.waiting:
@@ -977,8 +996,11 @@ class Game:
                     self.setting = (self.setting - 1) % 11
                 elif key in (pygame.K_DOWN, pygame.K_s):
                     self.setting = (self.setting + 1) % 11
-                elif key in (pygame.K_RETURN, pygame.K_SPACE) and self.setting == 5:
-                    self.open_controls()
+                elif key in (pygame.K_RETURN, pygame.K_SPACE) and self.setting in (1, 5):
+                    if self.setting == 1:
+                        self.screen = "graphics"
+                    else:
+                        self.open_controls()
                 elif key in (pygame.K_LEFT, pygame.K_a):
                     self.change_setting(-1)
                 elif key in (pygame.K_RIGHT, pygame.K_d):
@@ -1022,7 +1044,9 @@ class Game:
                             height = 42
                             if top <= y < top + height:
                                 self.setting = row
-                                if row == 5:
+                                if row == 1:
+                                    self.screen = "graphics"
+                                elif row == 5:
                                     self.open_controls()
                                 elif x >= 1140:
                                     self.change_setting(1)
@@ -1058,9 +1082,13 @@ class Game:
         self.rear = controls.rear
         if local:
             self.local_rear = [controls.rear, controls2.rear]
-        self.weather.step(min(max(elapsed, 0), 0.1))
-        self.accumulator += min(max(elapsed, 0), 0.1)
-        while self.accumulator >= STEP:
+        # Bound work per render while retaining elapsed time across slow frames.
+        # Paused/minimized sessions reset the accumulator in the branch above.
+        self.weather.step(max(elapsed, 0))
+        self.accumulator += max(elapsed, 0)
+        steps = 0
+        while self.accumulator >= STEP and steps < 60:
+            steps += 1
             self.accumulator -= STEP
             if self.race.countdown > 0:
                 self.race.countdown = max(0, self.race.countdown - STEP)
@@ -1140,7 +1168,7 @@ def keyboard_input(bindings=None, player=0, single=True) -> Input:
     return input_for(bindings or defaults(), player, pygame.key.get_pressed(), single)
 
 
-def main():
+def run():
     parser = argparse.ArgumentParser(description="GULLYSHIFT: Drift League")
     parser.add_argument("--settings", type=Path, default=None, help="Settings file path")
     parser.add_argument("--frames", type=int, default=0, help="Exit after this many frames")
@@ -1150,10 +1178,22 @@ def main():
     parser.add_argument(
         "--release-check", type=Path, help="Run release checks and write a JSON report"
     )
+    parser.add_argument("--package-check", type=Path, help="Verify installed resources only")
+    parser.add_argument(
+        "--diagnostic-report", type=Path, help="Save live driving measurements on exit"
+    )
     parser.add_argument("--capture-dir", type=Path, help="Save release-check screenshots here")
     args = parser.parse_args()
+    if args.diagnostic_report and (
+        args.demo or args.frames or args.package_check or args.release_check
+    ):
+        parser.error("Live diagnostics require ordinary interactive driving")
     if args.capture_dir and not args.release_check:
         parser.error("--capture-dir requires --release-check")
+    if args.package_check:
+        from gullyshift.release_check import run_package_check
+
+        raise SystemExit(0 if run_package_check(args.package_check) else 1)
     if args.release_check:
         from gullyshift.release_check import run_check
 
@@ -1169,6 +1209,8 @@ def main():
         settings, warning = Settings(), str(exc)
         print(warning, file=sys.stderr)
     game = Game(settings, path)
+    if path.exists() and not warning:
+        save_settings(path, settings)
     game.rewards_enabled = not args.demo
     game.message = warning
     demo = None
@@ -1178,9 +1220,14 @@ def main():
         demo = Demo(game)
     clock = pygame.time.Clock()
     frames = 0
+    samples = []
+    last = previous_tick = time.perf_counter()
     try:
         while game.running:
-            elapsed = clock.tick(60) / 1000
+            clock.tick(60)
+            update_started = time.perf_counter()
+            elapsed = update_started - previous_tick
+            previous_tick = update_started
             for event in pygame.event.get():
                 if demo:
                     if event.type == pygame.QUIT or (
@@ -1189,6 +1236,9 @@ def main():
                         game.running = False
                 else:
                     game.event(event)
+            if game.minimized or not game.running:
+                last = time.perf_counter()
+                continue
             local = game.screen == "drive" and game.session.mode == "local"
             if demo:
                 demo.update(elapsed)
@@ -1200,16 +1250,73 @@ def main():
                     keyboard_input(game.bindings, single=not local),
                     keyboard_input(game.bindings, 1, single=False) if local else Input(),
                 )
+            started = time.perf_counter()
+            gpu_sample = bool(
+                args.diagnostic_report and frames % 120 == 0 and game.screen == "drive"
+            )
+            game.gpu.profile_next = gpu_sample
             game.draw()
+            gpu_timings = game.gpu.collect_timings() if gpu_sample else None
+            game.frame_ms = elapsed * 1000
+            game.fps = clock.get_fps()
+            end = time.perf_counter()
+            game.draw_ms = (end - started) * 1000
+            if args.diagnostic_report and game.screen == "drive":
+                samples.append(
+                    {
+                        "track": game.track.id,
+                        "local": local,
+                        "wet": game.settings.rain,
+                        "night": bool(game.settings.lighting),
+                        "output": list(game.window.get_size()),
+                        "scene": list(game.gpu.target.size),
+                        "frame_ms": (end - last) * 1000,
+                        "update_ms": (started - update_started) * 1000,
+                        "draw_ms": game.draw_ms,
+                        "present_ms": game.present_ms,
+                        "scene_build_ms": game.gpu.construction_ms,
+                        "submission_ms": game.gpu.submission_ms - game.gpu.construction_ms,
+                        "ui_ms": game.ui_ms,
+                        "overlay_ms": game.overlay_ms,
+                        "passes": dict(game.gpu.last_passes),
+                        "gpu_pass_ms": gpu_timings,
+                        "timer_sample": gpu_sample,
+                    }
+                )
+            last = end
             frames += 1
             if args.frames > 0 and frames >= args.frames:
                 break
     finally:
+        if args.diagnostic_report and game.gpu:
+            from gullyshift.release_check import summarise_samples, write_report
+
+            write_report(
+                args.diagnostic_report,
+                {
+                    "gate": "live interactive diagnostic",
+                    "graphics": graphics_info(game),
+                    "samples": samples,
+                    "summary": summarise_samples(samples),
+                    "audio_device": game.audio.available,
+                    "capture": False,
+                    "simulated_clock": False,
+                },
+            )
         if game.gpu:
             game.gpu.release()
         pygame.quit()
         if temporary:
             temporary.cleanup()
+
+
+def main():
+    try:
+        run()
+    except Exception as exc:
+        log_failure(exc)
+        pygame.quit()
+        raise SystemExit(1) from exc
 
 
 if __name__ == "__main__":

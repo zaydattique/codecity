@@ -1,10 +1,10 @@
 # GULLYSHIFT: Drift League
 
-An offline urban arcade racer set on fictional streets inspired by Lahore. The game uses Python, Pygame CE and a ModernGL indexed 3D renderer when a compatible hardware adapter is available, with the original cached software renderer as fallback.
+An offline urban arcade racer set on fictional streets inspired by Lahore. The game uses Python, Pygame CE and one mandatory hardware-backed OpenGL 3.3 core ModernGL renderer. There is no software gameplay fallback.
 
 ## Current build
 
-The latest build uses six original body drawings, instanced planting, shadow maps, wet street reflections and a driving mix generated from RPM, load and slip. See the [visual comparison, performance results and Studio walkthrough](docs/ROAD_TEST.md). Visual acceptance and Windows laptop testing remain open. Local split-screen racing supports independent controls, day and night lighting, rain and sound. Track Studio creates, tests and shares local circuits. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
+Release 0.10.0 uses six original body drawings, instanced planting, shadow maps, wet street reflections and a driving mix generated from RPM, load and slip. See the [visual comparison, performance results and Studio walkthrough](docs/ROAD_TEST.md). Visual acceptance and Windows laptop testing remain open. Local split-screen racing supports independent controls, day and night lighting, rain and sound. Track Studio creates, tests and shares local circuits. Circuit Race has three laps, three AI rivals and four traffic cars. Drift Challenge runs for 90 seconds with traffic and awards a score for sustained slides. Time Trial is a single clear lap. Choose a mode and track from Play. Records show personal bests for each combination.
 
 ## Phase 7 driving
 
@@ -14,7 +14,7 @@ See [Phase 7 driving verification](docs/PHASE7_DRIVING_CHECK.md) for traces, the
 
 ## Screenshots
 
-These captures come from the running OpenGL game via scripts/proof.py.
+These are historical PR #26 captures. For the 0.10.0 comparison and remaining limitations, see [road test](docs/ROAD_TEST.md).
 
 ![Main menu](docs/road-test/menu.jpg)
 
@@ -24,7 +24,7 @@ These captures come from the running OpenGL game via scripts/proof.py.
 
 ![Local Race](docs/road-test/local.jpg)
 
-The garage includes six original unbranded cars, paint, wheels, decals and persistent performance upgrades. Circuit finishes earn credits. The driving system includes reverse, nitro, checkpoints, drift combos, countdown, pause, restart and three camera views. Local Race supports two players on one keyboard.
+The garage includes six original unbranded cars, paint, wheels, decals and persistent performance upgrades. Circuit finishes earn credits. The driving system includes reverse, nitro, checkpoints, drift combos, countdown, pause, restart and two chase camera views and held rear view. Local Race supports two players on one keyboard.
 
 ## Offline Windows x64 package
 
@@ -34,7 +34,11 @@ Install 64-bit CPython 3.12 with the Python launcher before going offline. Extra
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-and-run.ps1
 ```
 
-The installer checks the manifest, creates a local virtual environment and uses only the supplied wheels. Relaunch with `.\.venv\Scripts\python.exe -m gullyshift`. Run `.\.venv\Scripts\python.exe laptop.py` for the ten-minute timed check using a temporary profile. The package contains Python wheels and requires a local interpreter.
+The installer checks the manifest, creates a local virtual environment and uses only the supplied wheels. Relaunch with `.\.venv\Scripts\python.exe -m gullyshift`. Run `.\.venv\Scripts\python.exe laptop.py` for the ten-minute timed check using a temporary profile. The package contains Python wheels and requires a local interpreter. It is not an EXE. Run the installer with -Diagnostic to collect normal keyboard-play measurements on exit.
+
+## Start or build from a clean Git checkout
+
+Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Windows.ps1` with Git and x64 Python 3.12 installed. Append `-Build` for the native Windows EXE builder. First setup downloads pinned dependencies. The installed game works offline.
 
 ## Install from source
 
@@ -48,11 +52,12 @@ Reopen PowerShell after installation. From the project directory run
 
 ```powershell
 py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe scripts/stamp_build.py
 .\.venv\Scripts\python.exe -m pip install -e .
 .\.venv\Scripts\python.exe -m gullyshift
 ```
 
-The installed game runs without internet. To prepare dependencies for an offline Windows machine, download compatible wheels on a connected Windows machine using Python 3.12, then transfer the project and wheel directory. Editable installation also needs the pinned build tools.
+The installed game runs without internet. High graphics are fixed, at 1280 × 720 by default or native 960 × 540. F11 toggles full screen. Settings → Graphics identifies renderer, build, scene target and last rendered passes. Graphics errors terminate with a diagnostic at %LOCALAPPDATA%\GullyShift\graphics.log. To prepare dependencies for an offline Windows machine, download compatible wheels on a connected Windows machine using Python 3.12, then transfer the project and wheel directory. Editable installation also needs the pinned build tools.
 
 ```powershell
 python -m pip download --only-binary=:all: pygame-ce==2.5.3 moderngl==5.13.0 glcontext==3.0.0 setuptools==75.8.2 wheel==0.45.1 -d wheelhouse
@@ -118,15 +123,11 @@ Images must be non-interlaced 8-bit grayscale, RGB or RGBA PNGs up to 256 x 256 
 .\.venv\Scripts\python.exe scripts/benchmark.py --frames 300
 ```
 
-For a headless smoke check on any supported platform, set SDL_VIDEODRIVER and SDL_AUDIODRIVER to `dummy`, then run `python -m gullyshift --frames 5`. The benchmark accepts `--headless` and `--output PATH`. Recorded measurements and limitations are in PROJECT_HISTORY.md.
-
-For split-screen performance checks, run
-
-```powershell
-.\.venv\Scripts\python.exe scripts/benchmark_local.py --headless --frames 300
-```
-
-Headless results measure software rendering throughput on the test machine. They do not establish performance on a Windows laptop.
+Package integrity and graphics are separate. Run the package-only check with
+python -m gullyshift --package-check package-check.json. The hardware smoke check is
+python -m gullyshift --release-check graphics-check.json. The live interactive check is
+python -m gullyshift --diagnostic-report live-diagnostic.json; drive for ten minutes
+and quit to save the report. See [High only release](docs/HIGH_ONLY_RELEASE.md).
 
 ## Windows executable
 
@@ -138,7 +139,7 @@ On Windows run
 .\dist\GullyShift.exe
 ```
 
-The script builds a one-file Windows executable, runs an isolated release check, and writes a ZIP and SHA256 checksum to `dist`. Extract the ZIP and run `GullyShift.exe` on a Windows machine without Python or internet. Build on Windows with 64-bit Python 3.12. The Windows release verification workflow also builds and checks the package on a Windows runner. Its artifact is available from the workflow run when it succeeds.
+The script builds a one-file Windows executable, checks frozen extraction and hardware graphics, and writes a versioned ZIP and SHA256 checksum to `dist`. Extract the ZIP and run `GullyShift.exe` on a Windows machine without Python or internet. Build on Windows with 64-bit Python 3.12. The Windows package verification workflow checks only package integrity on a hosted runner. Physical hardware acceptance is separate. Its artifact is available from the workflow run when it succeeds.
 
 ## Demo and release checks
 
@@ -160,7 +161,7 @@ Start-Process .\dist\GullyShift.exe -ArgumentList "--release-check `"$PWD\releas
 Get-Content .\release-check.json
 ```
 
-For a headless check, set `SDL_VIDEODRIVER` and `SDL_AUDIODRIVER` to `dummy` before running. Clear those variables before normal play. The check uses simulated time, so its duration is shorter than the live demo.
+Only --package-check can run without graphics. --release-check requires a visible hardware-backed window. The diagnostic clips use isolated saves.
 
 Linux can verify its own native build with `python scripts/freeze.py --verify`. It cannot produce a Windows executable. Run the benchmark on the actual laptop to check its performance. Recorded results and limitations are in PROJECT_HISTORY.md.
 
@@ -180,19 +181,12 @@ Run `python scripts/verify_career.py` for an isolated career playthrough. See [c
 
 ## Renderer and native diagnostics
 
-Automatic selection attempts OpenGL 3.3 and uses the legacy software renderer if it cannot initialise or detects a software-only OpenGL adapter. Settings offers Low, Medium and High. To explicitly choose a backend in PowerShell before launching:
+All normal launches require the same hardware OpenGL core renderer. Old backend overrides have no effect. Run the following command from the extracted Windows offline package to verify installed resources, run native graphics checks with separate captures, then play normally and write uncaptured timings when you quit.
 
 ```powershell
-$env:GULLYSHIFT_RENDERER = 'opengl'
-.\.venv\Scripts\python.exe -m gullyshift
-# Restore automatic selection for normal play
-Remove-Item Env:GULLYSHIFT_RENDERER
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-and-run.ps1 -Diagnostic
 ```
 
-Use `software` instead of `opengl` to force the fallback. The diagnostic script records update/draw timing separately, without captures; it uses isolated QA saves and never changes the wallet.
-
-```powershell
-.\.venv\Scripts\python.exe scripts/verify_upgrade.py --measure native-benchmark.json --frames 300
-```
+Keep package-check.json, graphics-check.json, matched-frames, live-diagnostic.json and the app's graphics.log. Test physical sound and both keyboards' bindings on the laptop. For optional 1080p measurements run `.\.venv\Scripts\python.exe -I laptop.py --full-hd`.
 
 Use `python scripts/film.py lap.mp4` for an uninterrupted simulation-clock export with game audio and a CSV trace. See [road test](docs/ROAD_TEST.md) for the city, recovery and Studio captures. The older ffmpeg capture command produces a silent diagnostic video and screenshots via `python scripts/verify_upgrade.py --capture qa-captures`. The normal game has no ffmpeg dependency. The measured Linux CPU OpenGL adapter missed the performance target. The capture is not evidence of physical laptop FPS or audio quality.

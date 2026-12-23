@@ -260,11 +260,12 @@ def test_custom_image_and_scenery_render_in_all_views(tmp_path):
         game.activate()
         game.studio.doc = doc
         game.studio_result(game.studio.action("Test Drive"))
-        for mode in range(3):
+        for mode in (1, 2):
             game.camera.mode = mode
             game.draw()
         game.rear = True
-        game.camera.render(game.canvas, game.car, rear=True)
+        game.draw()
+        assert game.gpu.views[-1][1] == game.track.id
     finally:
         pygame.quit()
 
