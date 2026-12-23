@@ -98,6 +98,21 @@ def film(g, out, folder, demo):
             g.audio.capture = stream.write
             if demo == "cities":
                 cities(g, advance)
+            elif demo == "recovery":
+                driver = start(g, "canal_ring")
+                sliding_frames = 0
+                for i in range(12 * FPS):
+                    t = i / FPS
+                    ctrl = driver.drive_input(g.track, [], 1 / FPS)
+                    if t < 3.25:
+                        ctrl = Input(throttle=1, nitro=True)
+                    elif t < 3.65:
+                        ctrl = Input(throttle=0.65, steer=0.47, handbrake=True)
+                    advance(ctrl)
+                    if t >= 3.65 and g.car.sliding:
+                        sliding_frames += 1
+                if g.car.damage.condition < 100 or sliding_frames < FPS or g.car.sliding:
+                    raise RuntimeError("Expected clean slide and recovery")
             elif demo:
                 tour(g, advance)
             else:
@@ -225,11 +240,18 @@ def tour(g, advance):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
-    parser.add_argument("--demo", action="store_true")
-    parser.add_argument("--cities", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--recovery", action="store_true")
+    modes.add_argument("--demo", action="store_true")
+    modes.add_argument("--cities", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         game = game_for(Path(tmp) / "settings.json", "opengl", Settings(1, 1, 83))
-        film(game, args.out, Path(tmp), "cities" if args.cities else args.demo)
+        film(
+            game,
+            args.out,
+            Path(tmp),
+            "recovery" if args.recovery else "cities" if args.cities else args.demo,
+        )
         game.gpu.release()
         pygame.quit()

@@ -55,10 +55,16 @@ def main():
             stdin=subprocess.PIPE,
         )
 
+    def still(name):
+        if args.capture_dir:
+            args.capture_dir.mkdir(parents=True, exist_ok=True)
+            game.draw(capture=True)
+            pygame.image.save(game.capture_surface(), str(args.capture_dir / f"{name}.png"))
+
     def frame(repeat=1):
         if recorder:
-            game.draw()
-            surface = pygame.transform.smoothscale(game.canvas, (640, 360))
+            game.draw(capture=True)
+            surface = pygame.transform.smoothscale(game.capture_surface(), (640, 360))
             data = pygame.image.tobytes(surface, "RGB")
             for _ in range(repeat):
                 recorder.stdin.write(data)
@@ -101,17 +107,16 @@ def main():
                     "wallet": game.profile.credits,
                 }
             )
-            if args.capture_dir:
-                args.capture_dir.mkdir(parents=True, exist_ok=True)
-                game.draw()
-                pygame.image.save(game.canvas, str(args.capture_dir / f"{track_id}-results.png"))
+            still(f"{track_id}-results")
         game.screen, game.selected = "menu", 1
         game.activate()
         game.garage.index = 3
         game.garage.focus = 0
+        still("before-purchase")
         frame(24)
         game.garage.commit()
         game.profile = game.garage.profile
+        still("after-purchase")
         frame(36)
         restored = load_profile(game.garage_path, game.catalog)
         if restored.active != "raat" or "raat" not in restored.builds:
